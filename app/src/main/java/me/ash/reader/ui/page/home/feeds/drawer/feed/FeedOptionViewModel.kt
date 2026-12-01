@@ -79,6 +79,8 @@ constructor(
 
     fun observeRewriteSettings(feedId: String) = rewriteService.observe(feedId)
 
+    fun observeGroupManagedRewrite(feedId: String) = rewriteService.observeGroupManagedFeed(feedId)
+
     fun observePendingRewrites(feedId: String) = rewriteService.observePending(feedId)
 
     fun isRewriteAuthorized(settings: FeedRewriteSettings) = rewriteService.isAuthorized(settings)

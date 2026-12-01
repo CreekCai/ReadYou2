@@ -5,6 +5,8 @@ import com.openai.core.http.AsyncStreamResponse
 import com.openai.credential.BearerTokenCredential
 import com.openai.errors.OpenAIException
 import com.openai.errors.OpenAIServiceException
+import com.openai.models.Reasoning
+import com.openai.models.ReasoningEffort
 import com.openai.models.responses.ResponseCreateParams
 import com.openai.models.responses.ResponseInputItem
 import com.openai.models.responses.ResponseStreamEvent
@@ -18,16 +20,28 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import me.ash.reader.domain.service.ChatGptException
 import me.ash.reader.domain.service.ChatGptFailure
+import me.ash.reader.domain.service.ChatGptModel
+import me.ash.reader.domain.service.ChatGptModelChoice
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.executeAsync
 import org.json.JSONObject
 
 internal class ChatGptInference(private val http: OkHttpClient) {
-    @Volatile private var cachedModel: Pair<String, String>? = null
+    @Volatile private var cachedModels: Pair<String, List<ChatGptModel>>? = null
 
-    suspend fun complete(token: String, instructions: String, input: String): String {
-        val model = findModel(token)
+    suspend fun complete(
+        token: String, instructions: String, input: String, choice: ChatGptModelChoice,
+    ): String {
+        val models = listModels(token)
+        val model = if (choice.slug == null) {
+            models.firstOrNull { it.slug == "gpt-6.2-sol" } ?: models.firstOrNull()
+        } else models.firstOrNull { it.slug == choice.slug }
+        if (model == null || choice.effort !in model.efforts) {
+            throw ChatGptException(
+                ChatGptFailure.RequestFailed, "所选模型或思考强度不可用，请在「设置 → ChatGPT」重新选择。"
+            )
+        }
         val client = OpenAIOkHttpClient.builder()
             .baseUrl(CHATGPT_RESOURCE)
             .credential(BearerTokenCredential.create(token))
@@ -39,10 +53,15 @@ internal class ChatGptInference(private val http: OkHttpClient) {
             .addInputTextContent(input)
             .build()
         val params = ResponseCreateParams.builder()
-            .model(model)
+            .model(model.slug)
             .instructions(instructions)
             .inputOfResponse(listOf(ResponseInputItem.ofMessage(message)))
             .store(false)
+            .apply {
+                choice.effort.value?.let {
+                    reasoning(Reasoning.builder().effort(ReasoningEffort.of(it)).build())
+                }
+            }
             .build()
 
         try {
@@ -82,9 +101,9 @@ internal class ChatGptInference(private val http: OkHttpClient) {
         }
     }
 
-    private suspend fun findModel(token: String): String {
+    suspend fun listModels(token: String, refresh: Boolean = false): List<ChatGptModel> {
         val sessionKey = sha256Base64Url(token)
-        cachedModel?.let { (owner, model) -> if (owner == sessionKey) return model }
+        if (!refresh) cachedModels?.let { (owner, models) -> if (owner == sessionKey) return models }
         val request = Request.Builder().url("$CHATGPT_RESOURCE/models")
             .header("Authorization", "Bearer $token").build()
         val models = http.newCall(request).executeAsync().use { response ->
@@ -95,19 +114,15 @@ internal class ChatGptInference(private val http: OkHttpClient) {
             val available = body?.optJSONArray("models")
                 ?: throw ChatGptException(ChatGptFailure.RequestFailed)
             (0 until available.length()).mapNotNull { index ->
-                available.optJSONObject(index)?.takeIf { it.optString("visibility") == "list" }
-                    ?.stringOrNull("slug")
-            }
+                val entry = available.optJSONObject(index)?.takeIf { it.optString("visibility") == "list" }
+                    ?: return@mapNotNull null
+                val slug = entry.stringOrNull("slug") ?: return@mapNotNull null
+                if (!slug.startsWith("gpt-") || unsupportedTextModels.any { it in slug }) return@mapNotNull null
+                ChatGptModel(slug, entry.stringOrNull("display_name") ?: slug)
+            }.distinctBy(ChatGptModel::slug)
         }
-        val model = models.firstOrNull { it == "gpt-6.2-sol" }
-            ?: models.firstOrNull {
-                it.startsWith("gpt-") && unsupportedTextModels.none { part -> part in it }
-            }
-            ?: throw ChatGptException(
-                ChatGptFailure.PlanAuthorization, "这个 ChatGPT 账户没有可用于阅读的模型。"
-            )
-        cachedModel = sessionKey to model
-        return model
+        cachedModels = sessionKey to models
+        return models
     }
 
     private fun asChatGptFailure(error: Throwable): ChatGptException = when (error) {

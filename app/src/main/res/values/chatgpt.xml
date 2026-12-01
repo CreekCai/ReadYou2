@@ -18,4 +18,21 @@
     <string name="chatgpt_sign_out_failed">Unable to sign out. Please try again.</string>
     <string name="chatgpt_language_save_failed">Could not save the setting. Please try again.</string>
     <string name="chatgpt_unreachable">Could not reach ChatGPT. Please try again later.</string>
+    <string name="chatgpt_refresh_models">Refresh model list</string>
+    <string name="chatgpt_models_unavailable">Could not load models</string>
+    <string name="chatgpt_models_empty">No reading models available</string>
+    <string name="chatgpt_summary_model_settings">Summary model</string>
+    <string name="chatgpt_translation_model_settings">Translation model</string>
+    <string name="chatgpt_feed_rewrite_model_settings">Automatic rewrite model</string>
+    <string name="chatgpt_feed_rewrite_model_hint">For subscriptions with automatic rewriting enabled.</string>
+    <string name="chatgpt_model_auto">Choose automatically</string>
+    <string name="chatgpt_model_not_available">%1$s (unavailable)</string>
+    <string name="chatgpt_effort_label">Reasoning effort · %1$s</string>
+    <string name="chatgpt_effort_default">Model default</string>
+    <string name="chatgpt_effort_none">None</string>
+    <string name="chatgpt_effort_low">Low</string>
+    <string name="chatgpt_effort_medium">Medium</string>
+    <string name="chatgpt_effort_high">High</string>
+    <string name="chatgpt_effort_extra_high">Extra high</string>
+    <string name="chatgpt_effort_max">Maximum</string>
 </resources>

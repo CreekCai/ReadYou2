@@ -7,10 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +35,7 @@ import me.ash.reader.domain.service.ChatGptSessionState
 import me.ash.reader.ui.component.base.RYDialog
 import me.ash.reader.ui.component.base.RYSwitch
 import me.ash.reader.ui.component.base.Subtitle
+import me.ash.reader.ui.page.home.feeds.drawer.RewriteLanguageDialog
 
 @Composable
 internal fun FeedRewriteOptions(
@@ -51,6 +49,9 @@ internal fun FeedRewriteOptions(
         viewModel.observeRewriteSettings(feed.id).map(::ObservedRewriteSettings)
     }.collectAsState(initial = null)
     val settings = observed?.settings
+    val groupManaged by remember(feed.id, viewModel) {
+        viewModel.observeGroupManagedRewrite(feed.id)
+    }.collectAsState(initial = false)
     val enabled = settings != null
     val authorized = settings?.let(viewModel::isRewriteAuthorized) == true
     val pending by remember(feed.id, viewModel) {
@@ -106,7 +107,8 @@ internal fun FeedRewriteOptions(
             RYSwitch(
                 modifier = Modifier.semantics { contentDescription = title },
                 activated = enabled,
-                enable = observed != null && !saving && (enabled || session != ChatGptSessionState.Loading),
+                enable = observed != null && !groupManaged && !saving &&
+                    (enabled || session != ChatGptSessionState.Loading),
             ) {
                 when {
                     enabled -> save(language = null)
@@ -117,6 +119,13 @@ internal fun FeedRewriteOptions(
         }
 
         if (settings != null) {
+            if (groupManaged) {
+                Text(
+                    text = stringResource(R.string.feed_rewrite_managed_by_group),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (!authorized && session != ChatGptSessionState.Loading) {
                 Text(
                     text = stringResource(R.string.feed_rewrite_paused),
@@ -124,7 +133,7 @@ internal fun FeedRewriteOptions(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(
+            if (!groupManaged) TextButton(
                 enabled = !saving && session != ChatGptSessionState.Loading,
                 onClick = {
                     if (session.canUseAi) {
@@ -163,58 +172,22 @@ internal fun FeedRewriteOptions(
     }
 
     setupLanguage?.let { language ->
-        RYDialog(
-            visible = true,
-            onDismissRequest = {
-                if (!saving) {
-                    setupLanguage = null
-                    saveFailed = false
-                }
-            },
-            title = { Text(text = title) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(text = stringResource(R.string.feed_rewrite_consent, feed.name))
-                    OutlinedTextField(
-                        value = language,
-                        onValueChange = { if (it.length <= 80) setupLanguage = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(text = stringResource(R.string.feed_rewrite_language)) },
-                        singleLine = true,
-                        enabled = !saving,
-                    )
-                    if (saveFailed) {
-                        Text(
-                            text = stringResource(R.string.feed_rewrite_save_failed),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !saving && language.isNotBlank() && session.canUseAi,
-                    onClick = { save(language.trim()) },
-                ) {
-                    Text(text = stringResource(R.string.feed_rewrite_consent_save))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !saving,
-                    onClick = {
-                        setupLanguage = null
-                        saveFailed = false
-                    },
-                ) {
-                    Text(text = stringResource(R.string.cancel))
-                }
+        RewriteLanguageDialog(
+            title = title,
+            consent = stringResource(R.string.feed_rewrite_consent, feed.name),
+            language = language,
+            saving = saving,
+            saveFailed = saveFailed,
+            canUseAi = session.canUseAi && !groupManaged,
+            onLanguageChange = { setupLanguage = it },
+            onSave = { save(language.trim()) },
+            onDismiss = {
+                setupLanguage = null
+                saveFailed = false
             },
         )
     }
+
 
     if (showPending) {
         PendingFeedRewriteDialog(

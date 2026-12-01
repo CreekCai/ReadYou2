@@ -10,7 +10,10 @@ import me.ash.reader.domain.model.article.ArchivedArticle
 import me.ash.reader.domain.model.article.Article
 import me.ash.reader.domain.model.article.ArticleAiContent
 import me.ash.reader.domain.model.feed.Feed
+import me.ash.reader.domain.model.feed.EFFECTIVE_REWRITES_QUERY
+import me.ash.reader.domain.model.feed.EffectiveFeedRewriteSettings
 import me.ash.reader.domain.model.feed.FeedRewriteSettings
+import me.ash.reader.domain.model.feed.GroupRewriteSettings
 import me.ash.reader.domain.model.group.Group
 import me.ash.reader.domain.repository.AccountDao
 import me.ash.reader.domain.repository.ArticleAiContentDao
@@ -31,8 +34,10 @@ import java.util.*
         ArchivedArticle::class,
         ArticleAiContent::class,
         FeedRewriteSettings::class,
+        GroupRewriteSettings::class,
     ],
-    version = 14,
+    views = [EffectiveFeedRewriteSettings::class],
+    version = 15,
     autoMigrations = [
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 5, to = 7),
@@ -97,7 +102,22 @@ val allMigrations = arrayOf(
     MIGRATION_7_8,
     *Array(5) { RetireKnowledgeMigration(8 + it) },
     FeedRewriteMigration,
+    GroupRewriteMigration,
 )
+
+object GroupRewriteMigration : Migration(14, 15) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            """
+            CREATE TABLE group_rewrite_settings (
+                groupId TEXT NOT NULL PRIMARY KEY, language TEXT NOT NULL, accountId TEXT NOT NULL,
+                FOREIGN KEY(groupId) REFERENCES `group`(id) ON UPDATE CASCADE ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        database.execSQL("CREATE VIEW `effective_feed_rewrite_settings` AS $EFFECTIVE_REWRITES_QUERY")
+    }
+}
 
 object FeedRewriteMigration : Migration(13, 14) {
     override fun migrate(database: SupportSQLiteDatabase) {

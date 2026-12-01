@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +15,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.ash.reader.domain.model.group.Group
+import me.ash.reader.domain.service.ChatGptService
+import me.ash.reader.domain.service.FeedRewriteService
 import me.ash.reader.domain.service.RssService
 import me.ash.reader.infrastructure.di.ApplicationScope
 import me.ash.reader.infrastructure.di.IODispatcher
@@ -26,6 +27,8 @@ import javax.inject.Inject
 @HiltViewModel
 class GroupOptionViewModel @Inject constructor(
     val rssService: RssService,
+    private val rewriteService: FeedRewriteService,
+    chatGpt: ChatGptService,
     @MainDispatcher
     private val mainDispatcher: CoroutineDispatcher,
     @IODispatcher
@@ -45,14 +48,20 @@ class GroupOptionViewModel @Inject constructor(
         }
     }
 
-    fun fetchGroup(groupId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val group = rssService.get().findGroupById(groupId)
-            withContext(Dispatchers.Main) {
-                _groupOptionUiState.update { it.copy(group = group) }
-            }
-        }
+    val chatGptSession = chatGpt.session
+    val chatGptAccountId = chatGpt.authorizedAccountId
+
+    fun selectGroup(group: Group) {
+        _groupOptionUiState.update { it.copy(group = group) }
     }
+
+    fun observeRewriteSettings(groupId: String) = rewriteService.observeGroup(groupId)
+
+    fun observeEnabledRewrites(groupId: String) = rewriteService.observeGroupEnabledCount(groupId)
+
+    suspend fun enableRewrite(groupId: String, language: String) = rewriteService.enableGroup(groupId, language)
+
+    suspend fun disableRewrite(groupId: String) = rewriteService.disableGroup(groupId)
 
 
     fun allAllowNotification(isNotification: Boolean, callback: () -> Unit = {}) {

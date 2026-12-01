@@ -17,6 +17,7 @@ import me.ash.reader.domain.model.article.Article
 import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.model.feed.FeedRewriteSettings
 import me.ash.reader.domain.model.feed.FeedRewriteStatus
+import me.ash.reader.domain.model.feed.GroupRewriteSettings
 import me.ash.reader.domain.model.feed.PendingFeedRewrite
 import me.ash.reader.domain.repository.ArticleDao
 import me.ash.reader.domain.repository.FeedDao
@@ -46,9 +47,22 @@ class FeedRewriteService @Inject constructor(
                 }
             }
         }
+        scope.launch {
+            dao.observeOrphanedPending().collect { hasOrphans ->
+                if (hasOrphans && dao.releaseOrphanedPending() > 0) {
+                    WidgetUpdateWorker.enqueueOneTimeWork(workManager)
+                }
+            }
+        }
     }
 
     fun observe(feedId: String): Flow<FeedRewriteSettings?> = dao.observe(feedId)
+
+    fun observeGroup(groupId: String) = dao.observeGroup(groupId)
+
+    fun observeGroupManagedFeed(feedId: String) = dao.observeGroupManagesFeed(feedId)
+
+    fun observeGroupEnabledCount(groupId: String) = dao.observeEnabledCount(groupId)
 
     fun observePending(feedId: String): Flow<List<PendingFeedRewrite>> =
         dao.observePending(feedId)
@@ -57,23 +71,47 @@ class FeedRewriteService @Inject constructor(
         chatGpt.session.value.canUseAi && chatGpt.accountId == settings.accountId
 
     suspend fun enable(feedId: String, language: String) {
-        val accountId = chatGpt.accountId
-        check(chatGpt.session.value.canUseAi && accountId != null) {
-            "请先登录 ChatGPT 并授权使用套餐。"
+        database.withTransaction {
+            check(!dao.groupManagesFeed(feedId))
+            dao.save(FeedRewriteSettings(feedId, validatedLanguage(language), requireAuthorizedAccount()))
         }
-        val targetLanguage = language.trim()
-        require(targetLanguage.isNotEmpty() && targetLanguage.length <= 80)
-        dao.save(FeedRewriteSettings(feedId = feedId, language = targetLanguage, accountId = accountId))
         schedule(feedId)
     }
 
     suspend fun disable(feedId: String) {
         database.withTransaction {
+            check(!dao.groupManagesFeed(feedId))
             dao.remove(feedId)
             dao.releasePending(feedId)
         }
         FeedRewriteWorker.cancel(workManager, feedId)
         WidgetUpdateWorker.enqueueOneTimeWork(workManager)
+    }
+
+    suspend fun enableGroup(groupId: String, language: String) {
+        val accountId = requireAuthorizedAccount()
+        dao.saveGroup(GroupRewriteSettings(groupId, validatedLanguage(language), accountId))
+        dao.pendingFeeds(accountId, groupId = groupId).forEach(::schedule)
+    }
+
+    suspend fun disableGroup(groupId: String) {
+        val affectedFeeds = database.withTransaction {
+            val feedIds = dao.groupFeedIds(groupId)
+            dao.removeGroup(groupId)
+            dao.removeGroupFeedSettings(groupId)
+            dao.releaseGroupPending(groupId)
+            feedIds
+        }
+        affectedFeeds.forEach { FeedRewriteWorker.cancel(workManager, it) }
+        WidgetUpdateWorker.enqueueOneTimeWork(workManager)
+    }
+
+    private fun requireAuthorizedAccount(): String = checkNotNull(chatGpt.accountId) {
+        "请先登录 ChatGPT 并授权使用套餐。"
+    }
+
+    private fun validatedLanguage(language: String): String = language.trim().also {
+        require(it.isNotEmpty() && it.length <= 80)
     }
 
     fun retry(feedId: String) {

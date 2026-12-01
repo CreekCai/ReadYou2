@@ -30,4 +30,9 @@
     <string name="feed_rewrite_plan_required">Allow an eligible ChatGPT plan to continue.</string>
     <string name="feed_rewrite_usage_limit">ChatGPT plan usage limit reached.</string>
     <string name="feed_rewrite_network_error">Cannot reach ChatGPT. Retry when online.</string>
+    <string name="group_rewrite_title">Group AI rewriting</string>
+    <string name="group_rewrite_description">Rewrite new articles from every subscription in this group.</string>
+    <string name="group_rewrite_consent">Allow Read You to send new articles from all subscriptions in “%1$s” to ChatGPT in the background using your plan. Subscriptions added to this group later will also use this setting.</string>
+    <string name="group_rewrite_disable_all">Turn off all rewriting in this group</string>
+    <string name="feed_rewrite_managed_by_group">Rewriting for this subscription is managed by its group.</string>
 </resources>

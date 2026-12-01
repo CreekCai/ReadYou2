@@ -50,7 +50,7 @@ fun GroupItem(
                     groupOnClick()
                 },
                 onLongClick = {
-                    groupOptionViewModel.fetchGroup(groupId = group.id)
+                    groupOptionViewModel.selectGroup(group)
                     onLongClick()
                 }
             )

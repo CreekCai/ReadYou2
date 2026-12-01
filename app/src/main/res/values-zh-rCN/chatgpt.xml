@@ -18,4 +18,21 @@
     <string name="chatgpt_sign_out_failed">退出登录失败，请重试。</string>
     <string name="chatgpt_language_save_failed">保存设置失败，请重试。</string>
     <string name="chatgpt_unreachable">暂时无法连接 ChatGPT，请稍后重试。</string>
+    <string name="chatgpt_refresh_models">刷新模型列表</string>
+    <string name="chatgpt_models_unavailable">无法读取模型列表</string>
+    <string name="chatgpt_models_empty">当前没有可用于阅读的模型</string>
+    <string name="chatgpt_summary_model_settings">摘要模型</string>
+    <string name="chatgpt_translation_model_settings">翻译模型</string>
+    <string name="chatgpt_feed_rewrite_model_settings">自动改写模型</string>
+    <string name="chatgpt_feed_rewrite_model_hint">用于已开启 AI 改写的订阅。</string>
+    <string name="chatgpt_model_auto">自动选择</string>
+    <string name="chatgpt_model_not_available">%1$s（当前不可用）</string>
+    <string name="chatgpt_effort_label">思考强度 · %1$s</string>
+    <string name="chatgpt_effort_default">模型默认</string>
+    <string name="chatgpt_effort_none">无</string>
+    <string name="chatgpt_effort_low">轻度</string>
+    <string name="chatgpt_effort_medium">中等</string>
+    <string name="chatgpt_effort_high">高度</string>
+    <string name="chatgpt_effort_extra_high">很高</string>
+    <string name="chatgpt_effort_max">最高</string>
 </resources>

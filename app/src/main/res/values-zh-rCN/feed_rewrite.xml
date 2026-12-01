@@ -8,6 +8,11 @@
     <string name="feed_management_clear_confirmation">清空「%1$s」中未加星标的文章？已加星标的文章会保留。</string>
     <string name="feed_management_unsubscribe_confirmation">退订「%1$s」并从 Read You 删除其中的文章？</string>
     <string name="feed_rewrite_title">AI 改写新文章</string>
+    <string name="group_rewrite_title">分组 AI 改写</string>
+    <string name="group_rewrite_description">统一改写组内所有订阅的新文章。</string>
+    <string name="group_rewrite_consent">允许 Read You 在后台将「%1$s」分组内所有订阅的新文章发给 ChatGPT 改写，并使用你的套餐额度。之后加入此分组的订阅也会应用此设置。</string>
+    <string name="group_rewrite_disable_all">关闭组内全部改写</string>
+    <string name="feed_rewrite_managed_by_group">此订阅的改写由分组设置控制。</string>
     <string name="feed_rewrite_description">新文章的标题和正文改写完成后再显示。</string>
     <string name="feed_rewrite_language">输出语言</string>
     <string name="feed_rewrite_selected_language">输出语言 · %1$s</string>

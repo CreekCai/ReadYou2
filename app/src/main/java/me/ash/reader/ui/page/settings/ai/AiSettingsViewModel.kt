@@ -10,12 +10,18 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import me.ash.reader.R
 import me.ash.reader.domain.service.ChatGptException
 import me.ash.reader.domain.service.ChatGptFailure
 import me.ash.reader.domain.service.ChatGptService
+import me.ash.reader.domain.service.ChatGptModel
+import me.ash.reader.domain.service.ChatGptModelChoice
+import me.ash.reader.infrastructure.preference.ChatGptReadingTask
 import me.ash.reader.infrastructure.preference.ChatGptTranslationPreference
+import me.ash.reader.ui.ext.dataStore
 
 @HiltViewModel
 class AiSettingsViewModel @Inject constructor(
@@ -26,10 +32,37 @@ class AiSettingsViewModel @Inject constructor(
     val email = chatGptService.email
     val hasRegistration = chatGptService.hasRegistration
     val showWelcome = chatGptService.showWelcome
+    val preferences = context.dataStore.data
+    private val refresh = MutableStateFlow(0)
+    private val _modelCatalog = MutableStateFlow(ModelCatalog())
+    val modelCatalog = _modelCatalog.asStateFlow()
     private val _busy = MutableStateFlow(false)
     val busy = _busy.asStateFlow()
     private val _message = MutableStateFlow<Int?>(null)
     val message = _message.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            combine(chatGptService.authorizedAccountId, refresh) { account, _ -> account }
+                .collectLatest { account ->
+                    _modelCatalog.value = ModelCatalog(loading = account != null)
+                    if (account != null) {
+                        try {
+                            _modelCatalog.value = ModelCatalog(models = chatGptService.availableModels(account))
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            _modelCatalog.value = ModelCatalog(failed = true)
+                        }
+                    }
+                }
+        }
+    }
+
+    fun refreshModels() { refresh.value++ }
+
+    fun saveModel(task: ChatGptReadingTask, choice: ChatGptModelChoice) =
+        runAction(R.string.chatgpt_language_save_failed) { task.save(context, choice) }
 
     fun connect(otherAccount: Boolean = false) = runAction(R.string.chatgpt_sign_in_failed) {
         chatGptService.signIn(otherAccount)
@@ -69,3 +102,9 @@ class AiSettingsViewModel @Inject constructor(
         }
     }
 }
+
+data class ModelCatalog(
+    val models: List<ChatGptModel> = emptyList(),
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+)

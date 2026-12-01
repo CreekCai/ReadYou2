@@ -352,7 +352,7 @@ fun FeedsPage(
 
     SubscribeDialog(subscribeViewModel = subscribeViewModel)
 
-    GroupOptionDrawer(drawerState = groupDrawerState)
+    GroupOptionDrawer(drawerState = groupDrawerState, onNavigateToChatGpt = navigateToChatGpt)
     FeedOptionDrawer(drawerState = feedDrawerState, onNavigateToChatGpt = navigateToChatGpt)
 
     val currentAccountId = feedsUiState.account?.id

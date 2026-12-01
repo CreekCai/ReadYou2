@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import me.ash.reader.ui.interaction.alphaIndicationClickable
 fun GroupOptionDrawer(
     drawerState: ModalBottomSheetState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden),
     viewModel: GroupOptionViewModel = hiltViewModel(),
+    onNavigateToChatGpt: () -> Unit,
     content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -108,6 +110,18 @@ fun GroupOptionDrawer(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Preset(viewModel, group, context)
+
+                    group?.let { selectedGroup ->
+                        Spacer(modifier = Modifier.height(20.dp))
+                        key(selectedGroup.id) {
+                            GroupRewriteOptions(selectedGroup, viewModel) {
+                                scope.launch {
+                                    drawerState.hide()
+                                    onNavigateToChatGpt()
+                                }
+                            }
+                        }
+                    }
 
                     if (viewModel.rssService.get().moveSubscription && groupOptionUiState.groups.size != 1) {
                         Spacer(modifier = Modifier.height(26.dp))
