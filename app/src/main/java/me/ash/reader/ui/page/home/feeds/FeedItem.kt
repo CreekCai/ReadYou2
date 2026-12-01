@@ -12,17 +12,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import kotlinx.coroutines.launch
 import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.ui.component.FeedIcon
 import me.ash.reader.ui.component.base.RYExtensibleVisibility
@@ -40,22 +37,13 @@ private fun contentPadding(isLastItem: Boolean): PaddingValues = if (isLastItem)
 private fun FeedItemImpl(
     feed: Feed,
     isLastItem: () -> Boolean = { false },
-    onLongClickCallback: (String) -> Unit = {},
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
 ) {
-    val scope = rememberCoroutineScope()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = {
-                onClick()
-            }, onLongClick = {
-                onLongClick()
-                scope.launch {
-                    onLongClickCallback(feed.id)
-                }
-            })
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(contentPadding(isLastItem())),
     ) {
         Row(
@@ -112,18 +100,16 @@ fun FeedItem(
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
 ) {
-    val scope = rememberCoroutineScope()
     RYExtensibleVisibility(visible = isExpanded()) {
         FeedItemImpl(
             feed = feed,
             isLastItem = isLastItem,
             onClick = onClick,
-            onLongClick = onLongClick,
-            onLongClickCallback = { feedId ->
-                scope.launch {
-                    feedOptionViewModel.fetchFeed(feedId = feedId)
-                }
-            })
+            onLongClick = {
+                feedOptionViewModel.selectFeed(feed)
+                onLongClick()
+            },
+        )
     }
 }
 

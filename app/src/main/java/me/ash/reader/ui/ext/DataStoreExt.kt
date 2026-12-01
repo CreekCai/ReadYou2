@@ -21,8 +21,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import me.ash.reader.infrastructure.preference.ChatGptTranslationPreference
+import me.ash.reader.infrastructure.preference.RemoveLegacyAiPreferences
 
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    produceMigrations = { listOf(RemoveLegacyAiPreferences) },
+)
 
 val Context.skipVersionNumber: String
     get() = this.dataStore.get(DataStoreKey.skipVersionNumber) ?: ""
@@ -209,20 +214,7 @@ sealed interface PreferencesKey {
         // Languages
         const val languages = "languages"
 
-        // AI
-        const val aiProvider = "aiProvider"
-        const val geminiApiKey = "geminiApiKey"
-        const val geminiModel = "geminiModel"
-        const val geminiTranslationModel = "geminiTranslationModel"
-        const val geminiInsightModel = "geminiInsightModel"
-        const val geminiPrompt = "geminiPrompt"
-        const val geminiTranslationPrompt = "geminiTranslationPrompt"
-        const val geminiInsightPrompt = "geminiInsightPrompt"
-        const val codexApiKey = "codexApiKey"
-        const val codexModel = "codexModel"
-        const val codexTranslationModel = "codexTranslationModel"
-        const val codexInsightModel = "codexInsightModel"
-        const val openAiBaseUrl = "openAiBaseUrl"
+        const val chatGptTranslationLanguage = ChatGptTranslationPreference.keyName
 
         // TTS
         const val ttsConfig = "ttsConfig"
@@ -311,20 +303,7 @@ sealed interface PreferencesKey {
                 StringKey(getNoteTopicId),
                 // Languages
                 IntKey(languages),
-                // AI
-                IntKey(aiProvider),
-                StringKey(geminiApiKey),
-                StringKey(geminiModel),
-                StringKey(geminiTranslationModel),
-                StringKey(geminiInsightModel),
-                StringKey(geminiPrompt),
-                StringKey(geminiTranslationPrompt),
-                StringKey(geminiInsightPrompt),
-                StringKey(codexApiKey),
-                StringKey(codexModel),
-                StringKey(codexTranslationModel),
-                StringKey(codexInsightModel),
-                StringKey(openAiBaseUrl),
+                StringKey(chatGptTranslationLanguage),
                 // TTS
                 StringKey(ttsConfig),
                 BooleanKey(ttsReadAiSummaryOnly),
@@ -424,21 +403,6 @@ data class DataStoreKey<T>(val key: Preferences.Key<T>, val type: Class<T>) {
 
         // Languages
         const val languages = "languages"
-
-        // AI
-        const val aiProvider = "aiProvider"
-        const val geminiApiKey = "geminiApiKey"
-        const val geminiModel = "geminiModel"
-        const val geminiTranslationModel = "geminiTranslationModel"
-        const val geminiInsightModel = "geminiInsightModel"
-        const val geminiPrompt = "geminiPrompt"
-        const val geminiTranslationPrompt = "geminiTranslationPrompt"
-        const val geminiInsightPrompt = "geminiInsightPrompt"
-        const val codexApiKey = "codexApiKey"
-        const val codexModel = "codexModel"
-        const val codexTranslationModel = "codexTranslationModel"
-        const val codexInsightModel = "codexInsightModel"
-        const val openAiBaseUrl = "openAiBaseUrl"
 
         // TTS
         const val ttsConfig = "ttsConfig"
@@ -611,32 +575,6 @@ data class DataStoreKey<T>(val key: Preferences.Key<T>, val type: Class<T>) {
                     DataStoreKey(stringPreferencesKey(getNoteTopicId), String::class.java),
                 // Languages
                 languages to DataStoreKey(intPreferencesKey(languages), Int::class.java),
-                // AI
-                aiProvider to DataStoreKey(intPreferencesKey(aiProvider), Int::class.java),
-                geminiApiKey to
-                    DataStoreKey(stringPreferencesKey(geminiApiKey), String::class.java),
-                geminiModel to
-                    DataStoreKey(stringPreferencesKey(geminiModel), String::class.java),
-                geminiTranslationModel to
-                    DataStoreKey(stringPreferencesKey(geminiTranslationModel), String::class.java),
-                geminiInsightModel to
-                    DataStoreKey(stringPreferencesKey(geminiInsightModel), String::class.java),
-                geminiPrompt to
-                    DataStoreKey(stringPreferencesKey(geminiPrompt), String::class.java),
-                geminiTranslationPrompt to
-                    DataStoreKey(stringPreferencesKey(geminiTranslationPrompt), String::class.java),
-                geminiInsightPrompt to
-                    DataStoreKey(stringPreferencesKey(geminiInsightPrompt), String::class.java),
-                codexApiKey to
-                    DataStoreKey(stringPreferencesKey(codexApiKey), String::class.java),
-                codexModel to
-                    DataStoreKey(stringPreferencesKey(codexModel), String::class.java),
-                codexTranslationModel to
-                    DataStoreKey(stringPreferencesKey(codexTranslationModel), String::class.java),
-                codexInsightModel to
-                    DataStoreKey(stringPreferencesKey(codexInsightModel), String::class.java),
-                openAiBaseUrl to
-                    DataStoreKey(stringPreferencesKey(openAiBaseUrl), String::class.java),
                 // TTS
                 ttsConfig to
                     DataStoreKey(stringPreferencesKey(ttsConfig), String::class.java),
@@ -661,7 +599,7 @@ suspend fun Context.fromDataStoreToJSONString(): String {
         preferences
             .asMap()
             .mapKeys { it.key.name }
-            .filterKeys { it !in ignorePreferencesOnExportAndImport }
+            .filterKeys { it !in ignorePreferencesOnExportAndImport && it !in RemoveLegacyAiPreferences.keyNames }
     return Gson().toJson(map)
 }
 
@@ -671,7 +609,7 @@ suspend fun String.fromJSONStringToDataStore(context: Context) {
     val deserializedMap: Map<String, Any> = gson.fromJson(this, type)
     context.dataStore.edit { preferences ->
         deserializedMap
-            .filterKeys { it !in ignorePreferencesOnExportAndImport }
+            .filterKeys { it !in ignorePreferencesOnExportAndImport && it !in RemoveLegacyAiPreferences.keyNames }
             .forEach { (keyString, value) ->
                 val preferencesKey = PreferencesKey.keys[keyString]
                 when (preferencesKey) {

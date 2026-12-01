@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_translate_article">Translate article</string>
+    <string name="reader_no_article_content">Article text is unavailable.</string>
+    <string name="reader_summary_failed">Could not generate a summary. Tap AI Summary to try again.</string>
+    <string name="reader_translation_failed">Could not translate the article. Please try again.</string>
+    <string name="reader_view_original">View original</string>
+    <string name="reader_view_rewrite">View rewrite</string>
+</resources>

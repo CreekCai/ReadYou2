@@ -79,7 +79,6 @@ import me.ash.reader.ui.ext.currentAccountId
 import me.ash.reader.ui.ext.findActivity
 import me.ash.reader.ui.ext.getCurrentVersion
 import me.ash.reader.ui.ext.surfaceColorAtElevation
-import me.ash.reader.ui.page.common.RouteName
 import me.ash.reader.ui.page.home.feeds.accounts.AccountsTab
 import me.ash.reader.ui.page.home.feeds.drawer.feed.FeedOptionDrawer
 import me.ash.reader.ui.page.home.feeds.drawer.group.GroupOptionDrawer
@@ -100,6 +99,7 @@ fun FeedsPage(
     navigationToFlow: () -> Unit,
     navigateToAccountList: () -> Unit,
     navigateToAccountDetail: (Int) -> Unit,
+    navigateToChatGpt: () -> Unit,
 ) {
     var accountTabVisible by remember { mutableStateOf(false) }
 
@@ -353,7 +353,7 @@ fun FeedsPage(
     SubscribeDialog(subscribeViewModel = subscribeViewModel)
 
     GroupOptionDrawer(drawerState = groupDrawerState)
-    FeedOptionDrawer(drawerState = feedDrawerState)
+    FeedOptionDrawer(drawerState = feedDrawerState, onNavigateToChatGpt = navigateToChatGpt)
 
     val currentAccountId = feedsUiState.account?.id
 

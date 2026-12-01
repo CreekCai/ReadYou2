@@ -10,11 +10,13 @@ import me.ash.reader.domain.model.article.ArchivedArticle
 import me.ash.reader.domain.model.article.Article
 import me.ash.reader.domain.model.article.ArticleAiContent
 import me.ash.reader.domain.model.feed.Feed
+import me.ash.reader.domain.model.feed.FeedRewriteSettings
 import me.ash.reader.domain.model.group.Group
 import me.ash.reader.domain.repository.AccountDao
 import me.ash.reader.domain.repository.ArticleAiContentDao
 import me.ash.reader.domain.repository.ArticleDao
 import me.ash.reader.domain.repository.FeedDao
+import me.ash.reader.domain.repository.FeedRewriteDao
 import me.ash.reader.domain.repository.GroupDao
 import me.ash.reader.infrastructure.preference.*
 import me.ash.reader.ui.ext.toInt
@@ -28,8 +30,9 @@ import java.util.*
         Group::class,
         ArchivedArticle::class,
         ArticleAiContent::class,
+        FeedRewriteSettings::class,
     ],
-    version = 13,
+    version = 14,
     autoMigrations = [
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 5, to = 7),
@@ -50,6 +53,7 @@ abstract class AndroidDatabase : RoomDatabase() {
 
     abstract fun accountDao(): AccountDao
     abstract fun feedDao(): FeedDao
+    abstract fun feedRewriteDao(): FeedRewriteDao
     abstract fun articleDao(): ArticleDao
     abstract fun articleAiContentDao(): ArticleAiContentDao
     abstract fun groupDao(): GroupDao
@@ -92,7 +96,28 @@ val allMigrations = arrayOf(
     MIGRATION_4_5,
     MIGRATION_7_8,
     *Array(5) { RetireKnowledgeMigration(8 + it) },
+    FeedRewriteMigration,
 )
+
+object FeedRewriteMigration : Migration(13, 14) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE article ADD COLUMN rewriteStatus INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE article ADD COLUMN rewriteLanguage TEXT")
+        database.execSQL("ALTER TABLE article ADD COLUMN rewriteAttemptAt INTEGER")
+        database.execSQL("ALTER TABLE article ADD COLUMN rewriteSourceIsFull INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE article ADD COLUMN rewriteLinkIsArticle INTEGER NOT NULL DEFAULT 1")
+        database.execSQL("ALTER TABLE article ADD COLUMN rewrittenTitle TEXT")
+        database.execSQL("ALTER TABLE article ADD COLUMN rewrittenContent TEXT")
+        database.execSQL(
+            """
+            CREATE TABLE feed_rewrite_settings (
+                feedId TEXT NOT NULL PRIMARY KEY, language TEXT NOT NULL, accountId TEXT NOT NULL,
+                FOREIGN KEY(feedId) REFERENCES feed(id) ON UPDATE CASCADE ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+    }
+}
 
 @Suppress("ClassName")
 object MIGRATION_1_2 : Migration(1, 2) {

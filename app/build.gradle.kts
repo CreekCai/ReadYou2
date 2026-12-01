@@ -43,8 +43,8 @@ android {
         applicationId = "me.ash.reader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 94
-        versionName = "0.17.39"
+        versionCode = 95
+        versionName = "0.17.40"
 
         buildConfigField(
             "String",
@@ -164,6 +164,7 @@ dependencies {
     implementation(libs.telephoto)
     implementation(libs.okhttp)
     implementation(libs.okhttp.coroutines)
+    implementation("com.openai:openai-java:4.114.0")
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
     implementation(libs.profileinstaller)
@@ -200,13 +201,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.timber)
-    
-    // Gemini
-    implementation(libs.generativeai)
-
-    // Markdown
-    implementation(libs.commonmark)
-
     // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.junit.ext)

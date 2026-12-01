@@ -21,7 +21,6 @@ import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.repository.FeedDao
 import me.ash.reader.infrastructure.di.IODispatcher
 import me.ash.reader.infrastructure.html.Readability
-import me.ash.reader.ui.ext.currentAccountId
 import me.ash.reader.ui.ext.decodeHTML
 import me.ash.reader.ui.ext.extractDomain
 import me.ash.reader.ui.ext.isFuture
@@ -124,7 +123,7 @@ constructor(
         preDate: Date = Date(),
     ): List<Article> =
         try {
-            val accountId = context.currentAccountId
+            val accountId = feed.accountId
             val response = response(okHttpClient, feed.url)
             val contentType = response.header("Content-Type")
 
@@ -186,6 +185,7 @@ constructor(
             img = findThumbnail(syndEntry) ?: findThumbnail(content ?: desc),
             link = syndEntry.link ?: "",
             updateAt = preDate,
+            rewriteSourceIsFull = !content.isNullOrBlank(),
         )
     }
 

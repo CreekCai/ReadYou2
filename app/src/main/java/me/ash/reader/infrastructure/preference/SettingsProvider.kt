@@ -149,21 +149,6 @@ class SettingsProvider @Inject constructor(
             // Languages
             LocalLanguages provides settings.languages,
 
-            // AI
-            LocalAiProvider provides settings.aiProvider,
-            LocalGeminiApiKey provides settings.geminiApiKey,
-            LocalGeminiModel provides settings.geminiModel,
-            LocalGeminiTranslationModel provides settings.geminiTranslationModel,
-            LocalGeminiInsightModel provides settings.geminiInsightModel,
-            LocalGeminiPrompt provides settings.geminiPrompt,
-            LocalGeminiTranslationPrompt provides settings.geminiTranslationPrompt,
-            LocalGeminiInsightPrompt provides settings.geminiInsightPrompt,
-            LocalCodexApiKey provides settings.codexApiKey,
-            LocalCodexModel provides settings.codexModel,
-            LocalCodexTranslationModel provides settings.codexTranslationModel,
-            LocalCodexInsightModel provides settings.codexInsightModel,
-            LocalOpenAiBaseUrl provides settings.openAiBaseUrl,
-
             // TTS
             LocalTtsConfig provides settings.ttsConfig,
             LocalTtsReadAiSummaryOnly provides settings.ttsReadAiSummaryOnly,

@@ -5,9 +5,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,13 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.FiberManualRecord
-import androidx.compose.material.icons.outlined.Headphones
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.HorizontalDivider
@@ -40,39 +34,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import me.ash.reader.R
 import me.ash.reader.infrastructure.preference.LocalReadingPageTonalElevation
-import me.ash.reader.infrastructure.preference.LocalReadingRenderer
 import me.ash.reader.infrastructure.preference.ReadingPageTonalElevationPreference
-import me.ash.reader.infrastructure.preference.ReadingRendererPreference
 import me.ash.reader.ui.component.base.CanBeDisabledIconButton
-import me.ash.reader.ui.component.webview.BoldCharactersIcon
 
 private val sizeSpec = spring<IntSize>(stiffness = 700f)
 
 @Composable
 fun BottomBar(
     isShow: Boolean,
-    isUnread: Boolean,
     isStarred: Boolean,
-    isNextArticleAvailable: Boolean,
     isFullContent: Boolean,
-    isBoldCharacters: Boolean,
     isSummarized: Boolean,
-    isInsightShown: Boolean,
     ttsButton: @Composable () -> Unit,
-    onUnread: (isUnread: Boolean) -> Unit = {},
     onStarred: (isStarred: Boolean) -> Unit = {},
-    onNextArticle: () -> Unit = {},
     onFullContent: (isFullContent: Boolean) -> Unit = {},
-    onBoldCharacters: () -> Unit = {},
-    onReadAloud: () -> Unit = {},
     onSummarize: () -> Unit = {},
-    onClearSummary: () -> Unit = {},
-    onInsight: () -> Unit = {},
-    onClearInsight: () -> Unit = {},
 ) {
     val tonalElevation = LocalReadingPageTonalElevation.current
     val isOutlined = tonalElevation == ReadingPageTonalElevationPreference.Outlined
-    val renderer = LocalReadingRenderer.current
 
     Box(
         modifier = Modifier
@@ -108,29 +87,6 @@ fun BottomBar(
                         CanBeDisabledIconButton(
                             modifier = Modifier.size(40.dp),
                             disabled = false,
-                            imageVector = if (isInsightShown) {
-                                Icons.Filled.Lightbulb
-                            } else {
-                                Icons.Outlined.Lightbulb
-                            },
-                            contentDescription = "Insight",
-                            tint = if (isInsightShown) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            },
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                onInsight()
-                            },
-                            onLongClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onClearInsight()
-                            },
-                        )
-                        CanBeDisabledIconButton(
-                            modifier = Modifier.size(40.dp),
-                            disabled = false,
                             imageVector = if (isStarred) {
                                 Icons.Rounded.Star
                             } else {
@@ -155,7 +111,7 @@ fun BottomBar(
                             } else {
                                 Icons.Outlined.AutoAwesome
                             },
-                            contentDescription = "AI",
+                            contentDescription = stringResource(R.string.ai_summary),
                             tint = if (isSummarized) {
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             } else {
@@ -164,10 +120,6 @@ fun BottomBar(
                             onClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 onSummarize()
-                            },
-                            onLongClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onClearSummary()
                             },
                         )
                         CanBeDisabledIconButton(

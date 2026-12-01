@@ -52,6 +52,7 @@ constructor(
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     workManager: WorkManager,
     private val accountService: AccountService,
+    private val feedRewriteService: FeedRewriteService,
 ) :
     AbstractRssRepository(
         articleDao,
@@ -71,8 +72,8 @@ constructor(
     override val deleteSubscription: Boolean = false
     override val updateSubscription: Boolean = false
 
-    private suspend fun getFeverAPI() =
-        FeverSecurityKey(accountService.getCurrentAccount().securityKey).run {
+    private fun getFeverAPI(account: Account = accountService.getCurrentAccount()) =
+        FeverSecurityKey(account.securityKey).run {
             FeverAPI.getInstance(
                 context = context,
                 serverUrl = serverUrl!!,
@@ -85,7 +86,7 @@ constructor(
         }
 
     override suspend fun validCredentials(account: Account): Boolean =
-        getFeverAPI().validCredentials() > 0
+        getFeverAPI(account).validCredentials() > 0
 
     override suspend fun clearAuthorization() {
         FeverAPI.clearInstance()
@@ -154,7 +155,7 @@ constructor(
             val account = accountService.getAccountById(accountId)!!
             check(account.type.id == AccountType.Fever.id) { "account type is invalid" }
 
-            val feverAPI = getFeverAPI()
+            val feverAPI = getFeverAPI(account)
 
             // 1. Fetch the Fever groups
             val groupsBody = feverAPI.getGroups()
@@ -247,6 +248,7 @@ constructor(
                             isUnread = (item.is_read ?: 0) <= 0,
                             isStarred = (item.is_saved ?: 0) > 0,
                             updateAt = preDate,
+                            rewriteSourceIsFull = !item.html.isNullOrBlank(),
                         )
                     }
 
@@ -260,11 +262,11 @@ constructor(
             }
 
             if (allArticles.isNotEmpty()) {
-                articleDao.insert(*allArticles.toTypedArray())
+                val visibleArticles = feedRewriteService.ingest(allArticles)
                 val notificationFeeds =
                     feedDao.queryNotificationEnabled(accountId).associateBy { it.id }
                 val notificationFeedIds = notificationFeeds.keys
-                allArticles
+                visibleArticles
                     .fastFilter { it.isUnread && it.feedId in notificationFeedIds }
                     .groupBy { it.feedId }
                     .mapKeys { (feedId, _) -> notificationFeeds[feedId]!! }

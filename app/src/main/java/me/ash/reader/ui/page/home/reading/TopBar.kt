@@ -1,7 +1,5 @@
 package me.ash.reader.ui.page.home.reading
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.rounded.Close
@@ -60,7 +57,6 @@ import me.ash.reader.infrastructure.preference.LocalTypeChoUsername
 import me.ash.reader.infrastructure.preference.ReadingPageTonalElevationPreference
 import me.ash.reader.ui.component.base.CanBeDisabledIconButton
 import me.ash.reader.ui.component.base.FeedbackIconButton
-import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.page.adaptive.NavigationAction
 import me.ash.reader.ui.page.adaptive.ReaderState
 
@@ -76,10 +72,8 @@ fun TopBar(
     navigationAction: NavigationAction,
     onClick: (() -> Unit)? = null,
     onNavButtonClick: (NavigationAction) -> Unit = {},
-    onNavigateToStylePage: () -> Unit,
     onTranslate: () -> Unit,
     readerState: ReaderState,
-    aiSummary: String? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -152,19 +146,11 @@ fun TopBar(
                         FeedbackIconButton(
                             modifier = Modifier.size(22.dp),
                             imageVector = Icons.Outlined.Translate,
-                            contentDescription = "Translate",
+                            contentDescription = stringResource(R.string.reader_translate_article),
                             tint = MaterialTheme.colorScheme.onSurface,
                         ) {
                             onTranslate()
                         }
-//                        FeedbackIconButton(
-//                            modifier = Modifier.size(22.dp),
-//                            imageVector = Icons.Outlined.Palette,
-//                            contentDescription = stringResource(R.string.style),
-//                            tint = MaterialTheme.colorScheme.onSurface,
-//                        ) {
-//                            onNavigateToStylePage()
-//                        }
                         CanBeDisabledIconButton(
                             modifier = Modifier.size(48.dp),
                             disabled = false,
@@ -172,19 +158,6 @@ fun TopBar(
                             size = 20.dp,
                             contentDescription = stringResource(R.string.share),
                             tint = MaterialTheme.colorScheme.onSurface,
-                            onLongClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                if (aiSummary.isNullOrBlank()) {
-                                    context.showToast("暂无 AI Summary")
-                                } else {
-                                    val clipboard =
-                                        context.getSystemService(ClipboardManager::class.java)
-                                    clipboard.setPrimaryClip(
-                                        ClipData.newPlainText("AI Summary", aiSummary)
-                                    )
-                                    context.showToast("AI Summary 已复制")
-                                }
-                            },
                             onClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 sharedContent.share(

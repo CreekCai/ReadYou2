@@ -112,7 +112,7 @@ constructor(
         }.map { items ->
             items.map { (article, feed) ->
                 Article(
-                    title = article.title,
+                    title = article.displayTitle,
                     imgUrl = article.img,
                     feedName = feed.name,
                     id = article.id,

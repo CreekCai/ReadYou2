@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,8 @@ import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,10 +39,11 @@ import me.ash.reader.ui.component.ChangeUrlDialog
 import me.ash.reader.ui.component.FeedIcon
 import me.ash.reader.ui.component.RenameDialog
 import me.ash.reader.ui.component.base.BottomDrawer
+import me.ash.reader.ui.component.base.RYSelectionChip
+import me.ash.reader.ui.component.base.Subtitle
 import me.ash.reader.ui.component.base.TextFieldDialog
 import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.openURL
-import me.ash.reader.ui.ext.roundClick
 import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.interaction.alphaIndicationClickable
 import me.ash.reader.ui.page.home.feeds.FeedOptionView
@@ -47,6 +52,7 @@ import me.ash.reader.ui.page.home.feeds.FeedOptionView
 fun FeedOptionDrawer(
     drawerState: ModalBottomSheetState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden),
     feedOptionViewModel: FeedOptionViewModel = hiltViewModel(),
+    onNavigateToChatGpt: () -> Unit,
     content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -56,8 +62,13 @@ fun FeedOptionDrawer(
     val scope = rememberCoroutineScope()
     val feedOptionUiState = feedOptionViewModel.feedOptionUiState.collectAsStateValue()
     val feed = feedOptionUiState.feed
-    val toastString = stringResource(R.string.rename_toast, feedOptionUiState.newName)
 
+    LaunchedEffect(feedOptionUiState.actionError) {
+        feedOptionUiState.actionError?.let { error ->
+            context.showToast(context.getString(error))
+            feedOptionViewModel.clearActionError()
+        }
+    }
 
     BackHandler(drawerState.isVisible) {
         scope.launch {
@@ -80,7 +91,7 @@ fun FeedOptionDrawer(
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         modifier = Modifier.alphaIndicationClickable {
-                            if (feedOptionViewModel.rssService.get().updateSubscription) {
+                            if (feedOptionUiState.canRename && !feedOptionUiState.isUpdating) {
                                 feedOptionViewModel.showRenameDialog()
                             }
                         },
@@ -100,8 +111,8 @@ fun FeedOptionDrawer(
                     selectedParseFullContentPreset = feedOptionUiState.feed?.isFullContent ?: false,
                     selectedOpenInBrowserPreset = feedOptionUiState.feed?.isBrowser ?: false,
                     isMoveToGroup = true,
-                    showGroup = feedOptionViewModel.rssService.get().moveSubscription,
-                    showUnsubscribe = feedOptionViewModel.rssService.get().deleteSubscription,
+                    showGroup = feedOptionUiState.canMove,
+                    showUnsubscribe = feedOptionUiState.canUnsubscribe,
                     notSubscribeMode = true,
                     selectedGroupId = feedOptionUiState.feed?.groupId ?: "",
                     allowNotificationPresetOnClick = {
@@ -129,11 +140,34 @@ fun FeedOptionDrawer(
                         context.openURL(feed?.url, openLink, openLinkSpecificBrowser)
                     },
                     onFeedUrlLongClick = {
-                        if (feedOptionViewModel.rssService.get().updateSubscription) {
+                        if (feedOptionUiState.canChangeUrl && !feedOptionUiState.isUpdating) {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             feedOptionViewModel.showFeedUrlDialog()
                         }
-                    }
+                    },
+                    managementContent = {
+                        if (feed != null) {
+                            FeedManagementActions(
+                                state = feedOptionUiState,
+                                onRename = feedOptionViewModel::showRenameDialog,
+                                onChangeUrl = feedOptionViewModel::showFeedUrlDialog,
+                            )
+                            Spacer(modifier = Modifier.height(26.dp))
+                            key(feed.id) {
+                                FeedRewriteOptions(
+                                    feed = feed,
+                                    viewModel = feedOptionViewModel,
+                                    onNavigateToChatGpt = {
+                                        scope.launch {
+                                            drawerState.hide()
+                                            onNavigateToChatGpt()
+                                        }
+                                    },
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(26.dp))
+                        }
+                    },
                 )
             }
         }
@@ -143,10 +177,12 @@ fun FeedOptionDrawer(
 
     DeleteFeedDialog(
         feedName = feed?.name ?: "",
+        feedOptionViewModel = feedOptionViewModel,
         onConfirm = { scope.launch { drawerState.hide() } })
 
     ClearFeedDialog(
         feedName = feed?.name ?: "",
+        feedOptionViewModel = feedOptionViewModel,
         onConfirm = { scope.launch { drawerState.hide() } })
 
     TextFieldDialog(
@@ -175,10 +211,10 @@ fun FeedOptionDrawer(
         onDismissRequest = {
             feedOptionViewModel.hideRenameDialog()
         },
-        onConfirm = {
-            feedOptionViewModel.renameFeed()
-            scope.launch { drawerState.hide() }
-            context.showToast(toastString)
+        onConfirm = { name ->
+            feedOptionViewModel.renameFeed(name) {
+                context.showToast(context.getString(R.string.rename_toast, name.trim()))
+            }
         }
     )
 
@@ -191,9 +227,48 @@ fun FeedOptionDrawer(
         onDismissRequest = {
             feedOptionViewModel.hideFeedUrlDialog()
         },
-        onConfirm = {
-            feedOptionViewModel.changeFeedUrl()
-            scope.launch { drawerState.hide() }
-        }
+        onConfirm = feedOptionViewModel::changeFeedUrl,
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FeedManagementActions(
+    state: FeedOptionUiState,
+    onRename: () -> Unit,
+    onChangeUrl: () -> Unit,
+) {
+    Subtitle(text = stringResource(R.string.feed_management_title))
+    Spacer(modifier = Modifier.height(10.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RYSelectionChip(
+            content = stringResource(R.string.rename),
+            selected = false,
+            enabled = state.canRename && !state.isUpdating,
+            onClick = onRename,
+        )
+        RYSelectionChip(
+            content = stringResource(R.string.change_url),
+            selected = false,
+            enabled = state.canChangeUrl && !state.isUpdating,
+            onClick = onChangeUrl,
+        )
+    }
+    val limitation = when {
+        !state.canRename && !state.canMove && !state.canUnsubscribe ->
+            R.string.feed_management_read_only_service
+        !state.canChangeUrl -> R.string.feed_management_url_unsupported
+        else -> null
+    }
+    limitation?.let {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(it),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

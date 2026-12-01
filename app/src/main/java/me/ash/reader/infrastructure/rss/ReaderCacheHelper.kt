@@ -99,10 +99,10 @@ constructor(
         }
     }
 
-    suspend fun deleteCacheFor(articleId: String): Boolean {
+    suspend fun deleteCacheFor(articleId: String, accountId: Int = accountService.getCurrentAccountId()): Boolean {
         return withContext(ioDispatcher) {
             runCatching {
-                    val file = currentCacheDir.resolve(getFileNameFor(articleId))
+                    val file = cacheDir.resolve(accountId.toString()).resolve(getFileNameFor(articleId))
                     if (!file.exists()) return@runCatching false
                     return@runCatching file.delete()
                 }

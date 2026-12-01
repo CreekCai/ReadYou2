@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chatgpt_title">ChatGPT</string>
+    <string name="chatgpt_settings_desc">登录 ChatGPT 并设置翻译语言</string>
+    <string name="chatgpt_plan_desc">摘要、翻译和订阅改写使用你授权的 ChatGPT 套餐。你可以在 ChatGPT 中管理用量。</string>
+    <string name="chatgpt_signed_out">未登录</string>
+    <string name="chatgpt_needs_plan">已登录。请授权使用 ChatGPT 套餐后再使用 AI 功能。</string>
+    <string name="chatgpt_connected">正在使用你的 ChatGPT 套餐</string>
+    <string name="chatgpt_sign_in">用 ChatGPT 登录</string>
+    <string name="chatgpt_use_other_account">换一个账号</string>
+    <string name="chatgpt_manage_usage">管理用量</string>
+    <string name="chatgpt_sign_out">退出登录</string>
+    <string name="chatgpt_revoke_unconfirmed">已在此设备退出。如需撤销授权，请前往 ChatGPT 账户设置。</string>
+    <string name="chatgpt_translation_language">整篇翻译的目标语言</string>
+    <string name="chatgpt_translation_language_hint">填写语言名称，例如简体中文、英语或法语。</string>
+    <string name="chatgpt_welcome_done">知道了</string>
+    <string name="chatgpt_sign_in_failed">ChatGPT 登录或授权未完成，请重试。</string>
+    <string name="chatgpt_sign_out_failed">退出登录失败，请重试。</string>
+    <string name="chatgpt_language_save_failed">保存设置失败，请重试。</string>
+    <string name="chatgpt_unreachable">暂时无法连接 ChatGPT，请稍后重试。</string>
+</resources>

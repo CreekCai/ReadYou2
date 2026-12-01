@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_management_title">管理订阅</string>
+    <string name="feed_management_url_unsupported">此同步服务不支持修改订阅链接。</string>
+    <string name="feed_management_read_only_service">此同步服务不支持在这里改名、修改链接、移动分组或退订。</string>
+    <string name="feed_management_invalid_url">请输入以 HTTP 或 HTTPS 开头的完整订阅链接。</string>
+    <string name="feed_management_action_failed">订阅操作未完成，请重试。</string>
+    <string name="feed_management_clear_confirmation">清空「%1$s」中未加星标的文章？已加星标的文章会保留。</string>
+    <string name="feed_management_unsubscribe_confirmation">退订「%1$s」并从 Read You 删除其中的文章？</string>
+    <string name="feed_rewrite_title">AI 改写新文章</string>
+    <string name="feed_rewrite_description">新文章的标题和正文改写完成后再显示。</string>
+    <string name="feed_rewrite_language">输出语言</string>
+    <string name="feed_rewrite_selected_language">输出语言 · %1$s</string>
+    <string name="feed_rewrite_change_language">修改输出语言</string>
+    <string name="feed_rewrite_authorize_again">使用当前账号重新授权</string>
+    <string name="feed_rewrite_connect">连接 ChatGPT</string>
+    <string name="feed_rewrite_consent">允许 Read You 在后台将「%1$s」的新文章标题和正文发送给 ChatGPT 处理，并使用你的 ChatGPT 套餐额度。再次连接这个账号后，待处理文章也可以继续改写。</string>
+    <string name="feed_rewrite_consent_save">同意并保存</string>
+    <string name="feed_rewrite_save_failed">无法保存改写设置，请检查 ChatGPT 连接后重试。</string>
+    <string name="feed_rewrite_paused">改写已暂停。重新连接已授权的 ChatGPT 账号后可继续处理。</string>
+    <string name="feed_rewrite_pending_count">查看待处理文章（%1$d）</string>
+    <string name="feed_rewrite_pending_title">待改写文章</string>
+    <string name="feed_rewrite_no_pending">暂无待改写文章。</string>
+    <string name="feed_rewrite_waiting_source">待获取正文</string>
+    <string name="feed_rewrite_failed">改写失败</string>
+    <string name="feed_rewrite_queued">等待或正在处理</string>
+    <string name="feed_rewrite_retry">重试待处理文章</string>
+    <string name="feed_rewrite_authentication_required">请重新登录 ChatGPT 后继续。</string>
+    <string name="feed_rewrite_plan_required">请授权使用符合资格的 ChatGPT 套餐后继续。</string>
+    <string name="feed_rewrite_usage_limit">已达到 ChatGPT 套餐用量上限。</string>
+    <string name="feed_rewrite_network_error">暂时无法连接 ChatGPT，联网后重试。</string>
+</resources>

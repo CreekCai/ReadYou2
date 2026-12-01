@@ -15,8 +15,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.ExperimentalMaterialApi
@@ -36,48 +34,27 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import me.ash.reader.R
 import me.ash.reader.infrastructure.android.TextToSpeechManager
 import me.ash.reader.infrastructure.preference.LocalPullToSwitchArticle
 import me.ash.reader.infrastructure.preference.LocalReadingAutoHideToolbar
-import me.ash.reader.infrastructure.preference.LocalReadingBoldCharacters
 import me.ash.reader.infrastructure.preference.LocalReadingTextLineHeight
-import me.ash.reader.infrastructure.preference.not
+import me.ash.reader.infrastructure.preference.LocalTtsReadAiSummaryOnly
 import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.page.adaptive.ArticleListReaderViewModel
 import me.ash.reader.ui.page.adaptive.NavigationAction
 import me.ash.reader.ui.page.adaptive.ReaderState
-import me.ash.reader.ui.page.home.reading.tts.TtsButton
-
-import androidx.compose.material3.Text
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import me.ash.reader.ui.page.adaptive.SummarizationState
-import me.ash.reader.ui.page.adaptive.InsightState
-import me.ash.reader.infrastructure.preference.LocalSharedContent
-import me.ash.reader.infrastructure.preference.LocalTtsReadAiSummaryOnly
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.res.stringResource
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.foundation.layout.Row
-import org.commonmark.parser.Parser
-import org.commonmark.renderer.html.HtmlRenderer
-import androidx.compose.foundation.lazy.LazyColumn
-import me.ash.reader.ui.component.reader.htmlFormattedText
+import me.ash.reader.ui.page.adaptive.plainTextReadingHtml
+import me.ash.reader.ui.page.home.reading.tts.TtsButton
 
 private const val UPWARD = 1
 private const val DOWNWARD = -1
@@ -87,30 +64,23 @@ private const val DOWNWARD = -1
 )
 @Composable
 fun ReadingPage(
-    //    navController: NavHostController,
     viewModel: ArticleListReaderViewModel,
     navigationAction: NavigationAction,
     onLoadArticle: (String, Int) -> Unit,
     onNavAction: (NavigationAction) -> Unit,
-    onNavigateToStylePage: () -> Unit,
-    onNavigateToInsight: () -> Unit,
+    onNavigateToChatGpt: () -> Unit,
 ) {
     val context = LocalContext.current
-    val hapticFeedback = LocalHapticFeedback.current
     val isPullToSwitchArticleEnabled = LocalPullToSwitchArticle.current.value
     val readingUiState = viewModel.readingUiState.collectAsStateValue()
     val readerState = viewModel.readerStateStateFlow.collectAsStateValue()
-    val boldCharacters = LocalReadingBoldCharacters.current
-    val coroutineScope = rememberCoroutineScope()
-    val sharedContent = LocalSharedContent.current
     val ttsReadAiSummaryOnly = LocalTtsReadAiSummaryOnly.current
-    
+
     val summarizationState = viewModel.summarizationState.collectAsStateValue()
     val isSummaryVisible = viewModel.isSummaryVisible.collectAsStateValue()
-    val insightState = viewModel.insightState.collectAsStateValue()
     val ttsContent =
         if (ttsReadAiSummaryOnly && summarizationState is SummarizationState.Success) {
-            (summarizationState as SummarizationState.Success).summary
+            plainTextReadingHtml(summarizationState.summary)
         } else {
             readerState.content.text
         }
@@ -129,12 +99,6 @@ fun ReadingPage(
 
     var showTopDivider by remember { mutableStateOf(false) }
 
-    //    LaunchedEffect(readerState.listIndex) {
-    //        readerState.listIndex?.let {
-    //            navController.previousBackStackEntry?.savedStateHandle?.set("articleIndex", it)
-    //        }
-    //    }
-
     var bringToTop by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -150,10 +114,10 @@ fun ReadingPage(
                         onClick = { bringToTop = true },
                         navigationAction = navigationAction,
                         onNavButtonClick = onNavAction,
-                        onNavigateToStylePage = onNavigateToStylePage,
-                        onTranslate = { viewModel.translateArticle() },
+                        onTranslate = {
+                            viewModel.translateArticle(onNavigateToChatGpt) { context.showToast(it) }
+                        },
                         readerState = readerState,
-                        aiSummary = (summarizationState as? SummarizationState.Success)?.summary,
                     )
                 }
 
@@ -296,7 +260,6 @@ fun ReadingPage(
                                                 ),
                                             contentPadding = paddings,
                                             content = content.text ?: "",
-                                            originalContent = (content as? ReaderState.FullContent)?.originalContent.orEmpty(),
                                             feedName = feedName,
                                             title = title.toString(),
                                             author = author,
@@ -310,7 +273,12 @@ fun ReadingPage(
                                                 showFullScreenImageViewer = true
                                             },
                                             summarizationState = summarizationState,
-                                            isSummaryVisible = isSummaryVisible,
+                                            isSummaryVisible =
+                                                articleId == readerState.articleId && isSummaryVisible,
+                                            showOriginalLink = articleId == readerState.articleId &&
+                                                readingUiState.articleWithFeed?.article?.rewrittenContent != null,
+                                            showingOriginalDescription = showingOriginalDescription,
+                                            onToggleOriginalDescription = viewModel::toggleOriginalDescription,
                                         )
                                         PullToLoadIndicator(
                                             state = state,
@@ -326,32 +294,16 @@ fun ReadingPage(
                 if (readerState.articleId != null) {
                     BottomBar(
                         isShow = isShowToolBar,
-                        isUnread = readingUiState.isUnread,
                         isStarred = readingUiState.isStarred,
-                        isNextArticleAvailable = isNextArticleAvailable,
-                        isFullContent =
-                            readerState.content is ReaderState.FullContent ||
-                                readerState.content is ReaderState.Error,
-                        isBoldCharacters = boldCharacters.value,
-                        isSummarized = summarizationState !is SummarizationState.Idle,
-                        isInsightShown = insightState !is InsightState.Idle,
-                        onUnread = { viewModel.updateReadStatus(it) },
-                        onStarred = { viewModel.updateStarredStatus(it) },
-                        onNextArticle = {
-                            readerState.nextArticle?.let {
-                                val (id, index) = it
-                                onLoadArticle(id, index)
-                            }
+                        isFullContent = readerState.content.let { content ->
+                            val source = (content as? ReaderState.TranslatedContent)?.source ?: content
+                            source is ReaderState.FullContent || source is ReaderState.Error
                         },
+                        isSummarized = isSummaryVisible && summarizationState is SummarizationState.Success,
+                        onStarred = { viewModel.updateStarredStatus(it) },
                         onFullContent = {
                             if (it) viewModel.renderFullContent()
                             else viewModel.renderDescriptionContent()
-                        },
-                        onBoldCharacters = { (!boldCharacters).put(context, coroutineScope) },
-                        onReadAloud = {
-                            viewModel.textToSpeechManager.readHtml(
-                                ttsContent ?: return@BottomBar
-                            )
                         },
                         ttsButton = {
                             TtsButton(
@@ -380,10 +332,7 @@ fun ReadingPage(
                                     viewModel.textToSpeechManager.stateFlow.collectAsStateValue(),
                             )
                         },
-                        onSummarize = { viewModel.summarizeArticle() },
-                        onClearSummary = { viewModel.clearSummarizationState() },
-                        onInsight = onNavigateToInsight,
-                        onClearInsight = { viewModel.clearInsightState() },
+                        onSummarize = { viewModel.summarizeArticle(onNavigateToChatGpt) },
                     )
                 }
             }

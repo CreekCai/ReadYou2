@@ -98,24 +98,7 @@ fun Preferences.toSettings(): Settings {
         // Languages
         languages = LanguagesPreference.fromPreferences(this),
 
-        // AI
-        aiProvider = AiProviderPreference.fromPreferences(this),
-        geminiApiKey = GeminiApiKeyPreference.fromPreferences(this),
-        geminiModel = GeminiModelPreference.fromPreferences(this),
-        geminiExplanationModel = this[ExplanationPreferences.geminiModel] ?: "gemini-3.5-flash",
-        codexExplanationModel = this[ExplanationPreferences.openAiModel] ?: CodexModelPreference.fromPreferences(this),
-        explanationPrompt = this[ExplanationPreferences.prompt] ?: ExplanationPreferences.defaultPrompt,
-        explanationSearch = this[ExplanationPreferences.search] ?: false,
-        geminiTranslationModel = GeminiTranslationModelPreference.fromPreferences(this),
-        geminiInsightModel = GeminiInsightModelPreference.fromPreferences(this),
-        geminiPrompt = GeminiPromptPreference.fromPreferences(this),
-        geminiTranslationPrompt = GeminiTranslationPromptPreference.fromPreferences(this),
-        geminiInsightPrompt = GeminiInsightPromptPreference.fromPreferences(this),
-        codexApiKey = CodexApiKeyPreference.fromPreferences(this),
-        codexModel = CodexModelPreference.fromPreferences(this),
-        codexTranslationModel = CodexTranslationModelPreference.fromPreferences(this),
-        codexInsightModel = CodexInsightModelPreference.fromPreferences(this),
-        openAiBaseUrl = OpenAiBaseUrlPreference.fromPreferences(this),
+        chatGptTranslationLanguage = ChatGptTranslationPreference.language(this),
 
         // TTS
         ttsConfig = TtsConfigPreference.fromPreferences(this),

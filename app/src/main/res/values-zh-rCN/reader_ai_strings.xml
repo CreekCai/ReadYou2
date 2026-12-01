@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_translate_article">整篇翻译</string>
+    <string name="reader_no_article_content">暂时没有可处理的文章正文。</string>
+    <string name="reader_summary_failed">摘要生成失败，请点 AI 摘要重试。</string>
+    <string name="reader_translation_failed">文章翻译失败，请重试。</string>
+    <string name="reader_view_original">查看原文</string>
+    <string name="reader_view_rewrite">查看改写版</string>
+</resources>

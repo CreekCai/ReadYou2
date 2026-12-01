@@ -19,9 +19,9 @@ Path: `app/src/main/java/me/ash/reader/domain`
 
 This layer contains business-facing data contracts and RSS logic:
 
-- `model`: Room entities and domain models for accounts, groups, feeds, articles, filters, and thought data.
+- `model`: Room entities and domain models for accounts, groups, feeds, articles, filters, and article AI content.
 - `repository`: Room DAO interfaces for account, group, feed, and article persistence.
-- `service`: RSS synchronization, OPML import/export, Gemini integration, workers, and account service abstractions.
+- `service`: RSS synchronization, OPML import/export, article summaries and translation, feed rewrite processing, workers, and account service abstractions.
 - `data`: app use cases and flow composition, such as paging article lists, filter state, grouped feed lists, and sync logging.
 
 ### Infrastructure
@@ -34,7 +34,9 @@ This layer hosts platform and integration code:
 - `db`: Room database setup and migrations.
 - `di`: Hilt modules for database, OkHttp, Retrofit, workers, coroutine scopes/dispatchers, image loading, settings, and use cases.
 - `rss`: RSS parsing and provider implementations, including local RSS, Fever, FreshRSS, and Google Reader-compatible APIs.
-- `net`, `html`, `tts`, `datastore`, `preference`: networking helpers, article rendering/parsing support, text-to-speech, DataStore, and typed preference models.
+- `net`, `html`, `preference`: networking helpers, article parsing support, and typed preference models backed by DataStore.
+- `share`: TypeCho and Get 笔记 publishing code, with the available share modes defined by `preference/SharedContentPreference.kt`.
+- `chatgpt`: Sign in with ChatGPT, Android Keystore-protected credentials, and model requests through the official OpenAI SDK.
 
 ### UI
 
@@ -44,7 +46,8 @@ The UI is Compose-based:
 
 - `page/nav3`: Navigation 3 route keys and app navigation entry.
 - `page/home`: feed list, article flow, reading page, drawers, subscription flows, and related view models.
-- `page/settings`: account, color/style, interaction, language, troubleshooting, support, Gemini, and TTS settings.
+- `page/settings`: account, color/style, interaction, language, troubleshooting, support, sharing, and TTS settings.
+- `page/settings/ai`: the ChatGPT connection screen and the translation language setting.
 - `page/startup`: first-run welcome/onboarding.
 - `component`: reusable Compose controls, menus, reader components, scrollbars, swipe handling, and webview wrappers.
 - `theme`: app typography, theme, shapes, and dynamic color/palette implementation.

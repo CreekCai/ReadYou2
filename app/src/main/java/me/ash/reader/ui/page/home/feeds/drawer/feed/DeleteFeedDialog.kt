@@ -6,7 +6,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,7 +22,6 @@ fun DeleteFeedDialog(
 ) {
     val context = LocalContext.current
     val feedOptionUiState = feedOptionViewModel.feedOptionUiState.collectAsStateValue()
-    val scope = rememberCoroutineScope()
     val toastString = stringResource(R.string.delete_toast, feedName)
 
     RYDialog(
@@ -41,10 +39,11 @@ fun DeleteFeedDialog(
             Text(text = stringResource(R.string.unsubscribe))
         },
         text = {
-            Text(text = stringResource(R.string.unsubscribe_tips, feedName))
+            Text(text = stringResource(R.string.feed_management_unsubscribe_confirmation, feedName))
         },
         confirmButton = {
             TextButton(
+                enabled = !feedOptionUiState.isUpdating,
                 onClick = {
                     feedOptionViewModel.delete {
                         feedOptionViewModel.hideDeleteDialog()

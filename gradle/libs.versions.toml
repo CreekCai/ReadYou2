@@ -61,9 +61,7 @@ navigationevent = "1.0.0-beta01"
 composeBomStable = "2025.10.01"
 composeBomAlpha = "2025.10.01"
 
-generativeai = "0.9.0"
 
-commonmark = "0.22.0"
 
 [libraries]
 # AboutLibraries
@@ -144,12 +142,6 @@ compose-material3-adaptive-navigation3 = { group = "androidx.compose.material3.a
 
 
 timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
-
-# Gemini
-generativeai = { group = "com.google.ai.client.generativeai", name = "generativeai", version.ref = "generativeai" }
-
-# Markdown
-commonmark = { group = "org.commonmark", name = "commonmark", version.ref = "commonmark" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

@@ -77,6 +77,7 @@ constructor(
     private val workManager: WorkManager,
     private val accountService: AccountService,
     private val syncLogger: SyncLogger,
+    private val feedRewriteService: FeedRewriteService,
 ) :
     AbstractRssRepository(
         articleDao,
@@ -96,8 +97,8 @@ constructor(
     override val deleteSubscription: Boolean = true
     override val updateSubscription: Boolean = true
 
-    private suspend fun getGoogleReaderAPI() =
-        GoogleReaderSecurityKey(accountService.getCurrentAccount().securityKey).run {
+    private fun getGoogleReaderAPI(account: Account = accountService.getCurrentAccount()) =
+        GoogleReaderSecurityKey(account.securityKey).run {
             GoogleReaderAPI.getInstance(
                 context = context,
                 serverUrl = serverUrl!!,
@@ -111,10 +112,10 @@ constructor(
         }
 
     override suspend fun validCredentials(account: Account): Boolean {
-        return getGoogleReaderAPI().validCredentials().also { success ->
+        return getGoogleReaderAPI(account).validCredentials().also { success ->
             if (success)
                 try {
-                    getGoogleReaderAPI().getUserInfo().userName?.let {
+                    getGoogleReaderAPI(account).getUserInfo().userName?.let {
                         accountService.update(account.copy(name = it))
                     }
                 } catch (ignore: Exception) {
@@ -265,7 +266,7 @@ constructor(
             ) {
                 "account type is invalid"
             }
-            val googleReaderAPI = getGoogleReaderAPI()
+            val googleReaderAPI = getGoogleReaderAPI(account)
             googleReaderAPI.refreshCredentialsIfNeeded()
             val lastMonthAt =
                 Calendar.getInstance()
@@ -474,9 +475,9 @@ constructor(
                         whileSelect {
                             for (deferred in deferredList) {
                                 deferred.onAwait {
-                                    articleDao.insertList(it)
+                                    val visibleArticles = feedRewriteService.ingest(it)
                                     articlesToNotify.addAll(
-                                        it.fastFilter {
+                                        visibleArticles.fastFilter {
                                             it.isUnread && notificationFeedIds.contains(it.feedId)
                                         }
                                     )
@@ -534,9 +535,9 @@ constructor(
             ) {
                 "account type is invalid"
             }
-            val googleReaderAPI = getGoogleReaderAPI()
+            val googleReaderAPI = getGoogleReaderAPI(account)
 
-            val feed = feedDao.queryById(feedId)!!
+            val feed = requireNotNull(feedDao.queryById(feedId)?.takeIf { it.accountId == accountId })
 
             val localStarredIds =
                 articleDao
@@ -599,8 +600,9 @@ constructor(
                     starredIds = remoteStarredIds.await(),
                 )
 
+            val visibleArticles = feedRewriteService.ingest(items)
             if (feed.isNotification) {
-                val articlesToNotify = items.fastFilter { it.isUnread }
+                val articlesToNotify = visibleArticles.fastFilter { it.isUnread }
                 notificationHelper.notify(feed, articlesToNotify)
             }
 
@@ -663,7 +665,6 @@ constructor(
                     }
             }
 
-            articleDao.insert(*items.toTypedArray())
             Timber.i("onCompletion: ${System.currentTimeMillis() - preTime}")
 
             ListenableWorker.Result.success()
@@ -703,6 +704,8 @@ constructor(
                         predicate = { it.id?.isValidItemId() == true },
                         transform = {
                             val articleId = it.id!!.shortId
+                            val suppliedBody = it.content?.content
+                            val suppliedText = suppliedBody ?: it.summary?.content
                             Article(
                                 id = accountId.spacerDollar(articleId),
                                 date =
@@ -711,14 +714,11 @@ constructor(
                                         ?.takeIf { !it.isFuture(currentDate) } ?: currentDate,
                                 title = it.title.decodeHTML() ?: context.getString(R.string.empty),
                                 author = it.author,
-                                rawDescription = it.summary?.content ?: "",
+                                rawDescription = suppliedText.orEmpty(),
                                 shortDescription =
-                                    Readability.parseToText(it.summary?.content, findArticleURL(it))
+                                    Readability.parseToText(suppliedText, findArticleURL(it))
                                         .take(280),
-                                //                        fullContent = it.summary?.content
-                                // ?:
-                                // "",
-                                img = rssHelper.findThumbnail(it.summary?.content),
+                                img = rssHelper.findThumbnail(suppliedText),
                                 link = findArticleURL(it),
                                 feedId =
                                     accountId.spacerDollar(
@@ -731,6 +731,8 @@ constructor(
                                     updated?.let { Date(updated * 1000L) }
                                         ?: it.crawlTimeMsec?.let { Date(it.toLong()) }
                                         ?: currentDate,
+                                rewriteSourceIsFull = !suppliedBody.isNullOrBlank(),
+                                rewriteLinkIsArticle = !findOriginalArticleUrl(it).isNullOrBlank(),
                             )
                         },
                     )
@@ -758,11 +760,12 @@ constructor(
             .flatten()
     }
 
-    private fun findArticleURL(it: GoogleReaderDTO.Item) =
+    private fun findOriginalArticleUrl(it: GoogleReaderDTO.Item) =
         it.canonical?.firstOrNull()?.href
             ?: it.alternate?.firstOrNull()?.href
-            ?: it.origin?.htmlUrl
-            ?: ""
+
+    private fun findArticleURL(it: GoogleReaderDTO.Item) =
+        findOriginalArticleUrl(it) ?: it.origin?.htmlUrl ?: ""
 
     override suspend fun markAsRead(
         groupId: String?,
@@ -795,9 +798,9 @@ constructor(
 
                 feedId != null -> {
                     if (before == null) {
-                            articleDao.queryMetadataByFeedId(accountId, feedId, !isUnread)
+                            articleDao.queryMetadataByFeedId(accountId, feedId, !isUnread, visibleOnly = true)
                         } else {
-                            articleDao.queryMetadataByFeedId(accountId, feedId, !isUnread, before)
+                            articleDao.queryMetadataByFeedId(accountId, feedId, !isUnread, before, visibleOnly = true)
                         }
                         .map { it.id.dollarLast() }
                 }

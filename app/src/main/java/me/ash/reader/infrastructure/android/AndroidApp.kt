@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import me.ash.reader.BuildConfig
 import me.ash.reader.domain.service.AccountService
 import me.ash.reader.domain.service.AppService
+import me.ash.reader.domain.service.FeedRewriteService
 import me.ash.reader.domain.service.RssService
 import me.ash.reader.infrastructure.di.ApplicationScope
 import me.ash.reader.infrastructure.di.IODispatcher
@@ -48,6 +49,8 @@ class AndroidApp : Application(), Configuration.Provider {
 
     @Inject lateinit var rssService: Lazy<RssService>
 
+    @Inject lateinit var feedRewriteService: Lazy<FeedRewriteService>
+
     @Inject @ApplicationScope lateinit var applicationScope: CoroutineScope
 
     @Inject @IODispatcher lateinit var ioDispatcher: CoroutineDispatcher
@@ -61,20 +64,24 @@ class AndroidApp : Application(), Configuration.Provider {
      * 3. Synchronize once
      * 4. Check for new version
      */
-    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate() {
         super.onCreate()
-        // Keep Android ActionMode selection customization available in both reading renderers.
-        androidx.compose.foundation.ComposeFoundationFlags.isNewContextMenuEnabled = false
         // WorkManager automatically tags work with its worker class name.
         val manager = androidx.work.WorkManager.getInstance(this)
-        listOf("RagflowSyncWorker", "RagflowBackfillWorker", "KnowledgeSuggestionWorker", "OfflineArticleWorker").forEach {
+        listOf(
+            "RagflowSyncWorker",
+            "RagflowBackfillWorker",
+            "KnowledgeSuggestionWorker",
+            "OfflineArticleWorker",
+            "ArticleInsightWorker",
+        ).forEach {
             manager.cancelAllWorkByTag("me.ash.reader.domain.service.$it")
         }
         CrashHandler(this)
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
+        feedRewriteService.get()
         applicationScope.launch {
             delay(5_000)
             accountInit()

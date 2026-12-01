@@ -83,8 +83,8 @@ constructor(
                         .setSmallIcon(R.drawable.ic_notification)
                         .setSubText(feed.name)
                         .setAutoCancel(true)
-                        .setContentTitle(article.title)
-                        .setContentText(article.shortDescription)
+                        .setContentTitle(article.displayTitle)
+                        .setContentText(article.displayDescription)
                         .setLargeIcon(favIcon)
                         .setContentIntent(
                             PendingIntent.getActivity(

@@ -172,6 +172,7 @@ object GoogleReaderDTO {
         val published: Long? = null,
         val title: String? = null,
         val summary: Summary? = null,
+        val content: Summary? = null,
         val categories: List<String>? = null,
         val origin: OriginItem? = null,
         val author: String? = null,

@@ -12,8 +12,6 @@ sealed interface Route : NavKey {
     // Home
     @Serializable data object Feeds : Route
 
-    //    @Serializable data object Flow : Route
-
     @Serializable
     data class Reading(val articleId: String?) : Route {
         companion object {
@@ -65,8 +63,8 @@ sealed interface Route : NavKey {
     @Serializable data object TipsAndSupport : Route
 
     @Serializable data object LicenseList : Route
-    
-    // Gemini
+
+    // AI
     @Serializable data object GeminiSettings : Route
 
     // Share

@@ -16,6 +16,8 @@ constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val rssService: RssService,
+    private val accountService: AccountService,
+    private val feedRewriteService: FeedRewriteService,
     private val readerCacheHelper: ReaderCacheHelper,
     private val workManager: WorkManager,
 ) : CoroutineWorker(context, workerParams) {
@@ -27,12 +29,14 @@ constructor(
         val feedId = data.getString("feedId")
         val groupId = data.getString("groupId")
 
-        return rssService
-            .get()
+        val account = accountService.getAccountById(accountId) ?: return Result.failure()
+        val repository = rssService.get(account.type.id)
+        return repository
             .sync(accountId = accountId, feedId = feedId, groupId = groupId)
             .also {
-                rssService.get().clearKeepArchivedArticles().forEach {
-                    readerCacheHelper.deleteCacheFor(articleId = it.id)
+                feedRewriteService.schedulePending(accountId)
+                repository.clearKeepArchivedArticles(account).forEach {
+                    readerCacheHelper.deleteCacheFor(articleId = it.id, accountId = accountId)
                 }
                 workManager
                     .beginUniqueWork(

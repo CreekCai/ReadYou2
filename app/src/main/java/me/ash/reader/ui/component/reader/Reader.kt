@@ -33,7 +33,6 @@ fun LazyListScope.Reader(
     content: String,
     onImageClick: ((imgUrl: String, altText: String) -> Unit)? = null,
     onLinkClick: (String) -> Unit,
-    explanation: me.ash.reader.ui.page.home.reading.NativeExplanationState? = null,
 ) {
 //    Log.i("RLog", "Reader: ")
     htmlFormattedText(
@@ -43,6 +42,5 @@ fun LazyListScope.Reader(
         onImageClick = onImageClick,
         imagePlaceholder = R.drawable.ic_launcher_foreground,
         onLinkClick = onLinkClick,
-        explanation = explanation,
     )
 }

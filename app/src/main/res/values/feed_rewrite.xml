@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_management_title">Manage subscription</string>
+    <string name="feed_management_url_unsupported">This sync service does not support changing the feed URL.</string>
+    <string name="feed_management_read_only_service">This sync service does not support renaming, changing the URL, moving or unsubscribing here.</string>
+    <string name="feed_management_invalid_url">Enter a complete HTTP or HTTPS feed URL.</string>
+    <string name="feed_management_action_failed">Could not save this subscription change. Try again.</string>
+    <string name="feed_management_clear_confirmation">Clear unstarred articles from “%1$s”? Starred articles are kept.</string>
+    <string name="feed_management_unsubscribe_confirmation">Unsubscribe from “%1$s” and remove its articles from Read You?</string>
+    <string name="feed_rewrite_title">Rewrite new articles with AI</string>
+    <string name="feed_rewrite_description">Rewrite titles and full text before new articles appear here.</string>
+    <string name="feed_rewrite_default_language" translatable="false">简体中文</string>
+    <string name="feed_rewrite_language">Output language</string>
+    <string name="feed_rewrite_selected_language">Output language · %1$s</string>
+    <string name="feed_rewrite_change_language">Change output language</string>
+    <string name="feed_rewrite_authorize_again">Authorize with this account</string>
+    <string name="feed_rewrite_connect">Connect ChatGPT</string>
+    <string name="feed_rewrite_consent">Allow Read You to send new article titles and full text from “%1$s” to ChatGPT in the background. Rewriting uses your ChatGPT plan. Pending articles may be processed when this account is connected again.</string>
+    <string name="feed_rewrite_consent_save">Allow and save</string>
+    <string name="feed_rewrite_save_failed">Could not save rewriting settings. Check your ChatGPT connection and try again.</string>
+    <string name="feed_rewrite_paused">Rewriting is paused until the authorized ChatGPT account is connected again.</string>
+    <string name="feed_rewrite_pending_count">View pending articles (%1$d)</string>
+    <string name="feed_rewrite_pending_title">Articles awaiting rewrite</string>
+    <string name="feed_rewrite_no_pending">No articles awaiting rewrite.</string>
+    <string name="feed_rewrite_waiting_source">Waiting for full text</string>
+    <string name="feed_rewrite_failed">Rewrite failed</string>
+    <string name="feed_rewrite_queued">Queued or processing</string>
+    <string name="feed_rewrite_retry">Retry pending articles</string>
+    <string name="feed_rewrite_authentication_required">Sign in to ChatGPT again to continue.</string>
+    <string name="feed_rewrite_plan_required">Allow an eligible ChatGPT plan to continue.</string>
+    <string name="feed_rewrite_usage_limit">ChatGPT plan usage limit reached.</string>
+    <string name="feed_rewrite_network_error">Cannot reach ChatGPT. Retry when online.</string>
+</resources>

@@ -89,14 +89,16 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND feedId IN (
             SELECT id FROM feed WHERE groupId = :groupId
         )
         AND isUnread = :isUnread
+        AND rewriteStatus = 0
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -116,14 +118,15 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND feedId IN (
             SELECT id FROM feed WHERE groupId = :groupId
         )
         AND isStarred = :isStarred
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -143,13 +146,14 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND feedId IN (
             SELECT id FROM feed WHERE groupId = :groupId
         )
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -165,12 +169,14 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND feedId = :feedId
         AND isUnread = :isUnread
+        AND rewriteStatus = 0
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -190,12 +196,13 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND feedId = :feedId
         AND isStarred = :isStarred
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -215,11 +222,12 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND feedId = :feedId 
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -235,11 +243,13 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND isUnread = :isUnread
+        AND rewriteStatus = 0
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -255,11 +265,12 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND isStarred = :isStarred
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -275,10 +286,11 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId 
+        AND rewriteStatus = 0
         AND (
-            title LIKE '%' || :text || '%'
-            OR shortDescription LIKE '%' || :text || '%'
-            OR fullContent LIKE '%' || :text || '%'
+            COALESCE(rewrittenTitle, title) LIKE '%' || :text || '%'
+            OR COALESCE(rewrittenContent, shortDescription) LIKE '%' || :text || '%'
+            OR (rewrittenContent IS NULL AND fullContent LIKE '%' || :text || '%')
         )
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -294,6 +306,7 @@ interface ArticleDao {
         """
         DELETE FROM article
         WHERE accountId = :accountId
+        AND rewriteStatus = 0
         AND updateAt < :before
         AND isUnread = 0
         AND isStarred = 0
@@ -308,6 +321,7 @@ interface ArticleDao {
         """
         select * FROM article
         WHERE accountId = :accountId
+        AND rewriteStatus = 0
         AND updateAt < :before
         AND isUnread = 0
         AND isStarred = 0
@@ -323,6 +337,7 @@ interface ArticleDao {
         """
         UPDATE article SET isUnread = :isUnread 
         WHERE accountId = :accountId
+        AND rewriteStatus = 0
         AND date < :before
         AND isUnread != :isUnread
         """
@@ -341,6 +356,7 @@ interface ArticleDao {
             SELECT id FROM feed 
             WHERE groupId = :groupId
         )
+        AND rewriteStatus = 0
         AND accountId = :accountId
         AND isUnread != :isUnread
         AND date < :before
@@ -358,6 +374,7 @@ interface ArticleDao {
         """
         UPDATE article SET isUnread = :isUnread 
         WHERE feedId = :feedId
+        AND rewriteStatus = 0
         AND accountId = :accountId
         AND isUnread != :isUnread
         AND date < :before
@@ -437,6 +454,7 @@ interface ArticleDao {
         SELECT feedId, COUNT(*) AS important
         FROM article
         WHERE isUnread = :isUnread
+        AND rewriteStatus = 0
         AND accountId = :accountId
         GROUP BY feedId
         """
@@ -452,6 +470,7 @@ interface ArticleDao {
         SELECT feedId, COUNT(*) AS important
         FROM article
         WHERE isStarred = :isStarred
+        AND rewriteStatus = 0
         AND accountId = :accountId
         GROUP BY feedId
         """
@@ -467,6 +486,7 @@ interface ArticleDao {
         SELECT feedId, COUNT(*) AS important
         FROM article
         WHERE accountId = :accountId
+        AND rewriteStatus = 0
         GROUP BY feedId
         """
     )
@@ -479,6 +499,7 @@ interface ArticleDao {
         """
         SELECT * FROM article 
         WHERE accountId = :accountId
+        AND rewriteStatus = 0
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
             CASE WHEN :sortAscending = 0 THEN date END DESC
@@ -493,6 +514,7 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE isStarred = :isStarred 
+        AND rewriteStatus = 0
         AND accountId = :accountId
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -508,6 +530,7 @@ interface ArticleDao {
         """
         SELECT * FROM article 
         WHERE isUnread = :isUnread 
+        AND rewriteStatus = 0
         AND accountId = :accountId
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -522,13 +545,12 @@ interface ArticleDao {
     @RewriteQueriesToDropUnusedColumns
     @Query(
         """
-        SELECT a.id, a.date, a.title, a.author, a.rawDescription, 
-        a.shortDescription, a.fullContent, a.img, a.link, a.feedId, 
-        a.accountId, a.isUnread, a.isStarred, a.isReadLater, a.updateAt 
+        SELECT a.*
         FROM article AS a
         LEFT JOIN feed AS b ON b.id = a.feedId
         LEFT JOIN `group` AS c ON c.id = b.groupId
         WHERE c.id = :groupId
+        AND a.rewriteStatus = 0
         AND a.accountId = :accountId
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN a.date END ASC,
@@ -543,13 +565,12 @@ interface ArticleDao {
     @RewriteQueriesToDropUnusedColumns
     @Query(
         """
-        SELECT a.id, a.date, a.title, a.author, a.rawDescription, 
-        a.shortDescription, a.fullContent, a.img, a.link, a.feedId, 
-        a.accountId, a.isUnread, a.isStarred, a.isReadLater, a.updateAt 
+        SELECT a.*
         FROM article AS a
         LEFT JOIN feed AS b ON b.id = a.feedId
         LEFT JOIN `group` AS c ON c.id = b.groupId
         WHERE c.id = :groupId
+        AND a.rewriteStatus = 0
         AND a.isStarred = :isStarred
         AND a.accountId = :accountId
         ORDER BY
@@ -565,13 +586,12 @@ interface ArticleDao {
     @RewriteQueriesToDropUnusedColumns
     @Query(
         """
-        SELECT a.id, a.date, a.title, a.author, a.rawDescription, 
-        a.shortDescription, a.fullContent, a.img, a.link, a.feedId, 
-        a.accountId, a.isUnread, a.isStarred, a.isReadLater, a.updateAt 
+        SELECT a.*
         FROM article AS a
         LEFT JOIN feed AS b ON b.id = a.feedId
         LEFT JOIN `group` AS c ON c.id = b.groupId
         WHERE c.id = :groupId
+        AND a.rewriteStatus = 0
         AND a.isUnread = :isUnread
         AND a.accountId = :accountId
         ORDER BY
@@ -588,6 +608,7 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE feedId = :feedId
+        AND rewriteStatus = 0
         AND accountId = :accountId
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -603,6 +624,7 @@ interface ArticleDao {
         """
         SELECT * from article 
         WHERE feedId = :feedId 
+        AND rewriteStatus = 0
         AND isStarred = :isStarred
         AND accountId = :accountId
         ORDER BY
@@ -619,7 +641,9 @@ interface ArticleDao {
         """
         SELECT * FROM article 
         WHERE feedId = :feedId 
+        AND rewriteStatus = 0
         AND isUnread = :isUnread
+        AND rewriteStatus = 0
         AND accountId = :accountId
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -634,12 +658,11 @@ interface ArticleDao {
     @RewriteQueriesToDropUnusedColumns
     @Query(
         """
-        SELECT a.id, a.date, a.title, a.author, a.rawDescription, 
-        a.shortDescription, a.fullContent, a.img, a.link, a.feedId, 
-        a.accountId, a.isUnread, a.isStarred, a.isReadLater, a.updateAt 
+        SELECT a.*
         FROM article AS a LEFT JOIN feed AS b 
         ON a.feedId = b.id
         WHERE a.feedId = :feedId 
+        AND a.rewriteStatus = 0
         AND a.accountId = :accountId
         ORDER BY date DESC LIMIT 1
         """
@@ -667,6 +690,7 @@ interface ArticleDao {
         FROM article AS a
         LEFT JOIN feed AS f ON a.feedId = f.id
         WHERE f.accountId = :accountId
+        AND a.rewriteStatus = 0
         AND f.isFullContent = 1
         AND a.isUnread = 1
         """
@@ -680,6 +704,7 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE id = :id
+        AND rewriteStatus = 0
         """
     )
     suspend fun queryById(id: String): ArticleWithFeed?
@@ -705,6 +730,7 @@ interface ArticleDao {
         SELECT id, isUnread, isStarred FROM article
         WHERE accountId = :accountId
         AND isUnread = :isUnread
+        AND rewriteStatus = 0
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
             CASE WHEN :sortAscending = 0 THEN date END DESC
@@ -735,6 +761,7 @@ interface ArticleDao {
         SELECT id, isUnread, isStarred FROM article
         WHERE accountId = :accountId
         AND isUnread = :isUnread
+        AND rewriteStatus = 0
         AND date < :before
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -752,13 +779,14 @@ interface ArticleDao {
         WHERE accountId = :accountId
         AND feedId = :feedId
         AND isUnread = :isUnread
+        AND (:visibleOnly = 0 OR rewriteStatus = 0)
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
             CASE WHEN :sortAscending = 0 THEN date END DESC
         """
     )
     fun queryMetadataByFeedId(
-        accountId: Int, feedId: String, isUnread: Boolean, sortAscending: Boolean = false
+        accountId: Int, feedId: String, isUnread: Boolean, sortAscending: Boolean = false, visibleOnly: Boolean = false
     ): List<ArticleMeta>
 
     @Transaction
@@ -768,6 +796,7 @@ interface ArticleDao {
         WHERE accountId = :accountId
         AND feedId = :feedId
         AND isUnread = :isUnread
+        AND (:visibleOnly = 0 OR rewriteStatus = 0)
         AND date < :before
         ORDER BY
             CASE WHEN :sortAscending = 1 THEN date END ASC,
@@ -779,7 +808,7 @@ interface ArticleDao {
         feedId: String,
         isUnread: Boolean,
         before: Date,
-        sortAscending: Boolean = false
+        sortAscending: Boolean = false, visibleOnly: Boolean = false
     ): List<ArticleMeta>
 
     @Transaction
@@ -790,6 +819,7 @@ interface ArticleDao {
         LEFT JOIN feed AS b ON b.id = a.feedId
         LEFT JOIN `group` AS c ON c.id = b.groupId
         WHERE c.id = :groupId
+        AND a.rewriteStatus = 0
         AND a.accountId = :accountId
         AND a.isUnread = :isUnread
         ORDER BY
@@ -809,6 +839,7 @@ interface ArticleDao {
         LEFT JOIN feed AS b ON b.id = a.feedId
         LEFT JOIN `group` AS c ON c.id = b.groupId
         WHERE c.id = :groupId
+        AND a.rewriteStatus = 0
         AND a.accountId = :accountId
         AND a.isUnread = :isUnread
         AND a.date < :before
@@ -834,6 +865,7 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId
+        AND rewriteStatus = 0
         AND isUnread = 1
         ORDER BY date desc
         LIMIT :limit
@@ -850,6 +882,7 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE feedId = :feedId
+        AND rewriteStatus = 0
         AND isUnread = 1
         ORDER BY date desc
         LIMIT :limit
@@ -867,6 +900,7 @@ interface ArticleDao {
         SELECT a.* FROM article AS a
         LEFT JOIN feed AS f ON a.feedId = f.id
         WHERE f.groupId = :groupId
+        AND a.rewriteStatus = 0
         AND a.isUnread = 1
         ORDER BY a.date DESC
         LIMIT :limit
@@ -883,12 +917,16 @@ interface ArticleDao {
         """
         SELECT * FROM article
         WHERE accountId = :accountId
+        AND rewriteStatus = 0
         AND isUnread = 1
         ORDER BY date desc
         LIMIT :limit
         """
     )
     fun queryLatestUnreadArticleFlow(accountId: Int, limit: Int): Flow<List<ArticleWithFeed>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertNewList(articles: List<Article>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(vararg article: Article)

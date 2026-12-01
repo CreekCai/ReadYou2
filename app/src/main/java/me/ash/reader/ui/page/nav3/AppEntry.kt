@@ -32,8 +32,8 @@ import me.ash.reader.ui.page.adaptive.ArticleListReaderViewModel
 import me.ash.reader.ui.page.home.feeds.FeedsPage
 import me.ash.reader.ui.page.home.feeds.subscribe.SubscribeViewModel
 import me.ash.reader.ui.page.nav3.key.Route
-import me.ash.reader.ui.page.settings.GeminiSettingsPage
 import me.ash.reader.ui.page.settings.SettingsPage
+import me.ash.reader.ui.page.settings.ai.AiSettingsPage
 import me.ash.reader.ui.page.settings.ShareSettingsPage
 import me.ash.reader.ui.page.settings.accounts.AccountDetailsPage
 import me.ash.reader.ui.page.settings.accounts.AccountViewModel
@@ -119,6 +119,7 @@ fun AppEntry(backStack: NavBackStack<NavKey>) {
                                 sharedTransitionScope = this@SharedTransitionLayout,
                                 animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                                 navigateToSettings = { backStack.add(Route.Settings) },
+                                navigateToChatGpt = { backStack.add(Route.GeminiSettings) },
                                 navigationToFlow = { backStack.add(Route.Reading(null)) },
                                 navigateToAccountList = { backStack.add(Route.Accounts) },
                                 navigateToAccountDetail = {
@@ -150,7 +151,7 @@ fun AppEntry(backStack: NavBackStack<NavKey>) {
                                 animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                                 viewModel = viewModel,
                                 onBack = onBack,
-                                onNavigateToStylePage = { backStack.add(Route.ReadingPageStyle) },
+                                onNavigateToChatGpt = { backStack.add(Route.GeminiSettings) },
                             )
                         }
                     }
@@ -259,7 +260,7 @@ fun AppEntry(backStack: NavBackStack<NavKey>) {
                             )
                         }
                     Route.LicenseList -> NavEntry(key) { LicenseListPage(onBack = onBack) }
-                    Route.GeminiSettings -> NavEntry(key) { GeminiSettingsPage(onBack = onBack) }
+                    Route.GeminiSettings -> NavEntry(key) { AiSettingsPage(onBack = onBack) }
                     Route.ShareSettings -> NavEntry(key) { ShareSettingsPage(onBack = onBack) }
                     Route.TtsSettings -> NavEntry(key) { TtsSettingsPage(onBack = onBack) }
                     else -> NavEntry(key) { throw Exception("Unknown destination") }

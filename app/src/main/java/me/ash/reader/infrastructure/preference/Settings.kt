@@ -91,24 +91,7 @@ data class Settings(
     // Languages
     val languages: LanguagesPreference = LanguagesPreference.default,
 
-    // AI
-    val aiProvider: AiProviderPreference = AiProviderPreference.default,
-    val geminiApiKey: String = GeminiApiKeyPreference.default,
-    val geminiModel: String = GeminiModelPreference.default,
-    val geminiExplanationModel: String = "gemini-3.5-flash",
-    val codexExplanationModel: String = "gpt-4.1",
-    val explanationPrompt: String = ExplanationPreferences.defaultPrompt,
-    val explanationSearch: Boolean = false,
-    val geminiTranslationModel: String = GeminiTranslationModelPreference.default,
-    val geminiInsightModel: String = GeminiInsightModelPreference.default,
-    val geminiPrompt: String = GeminiPromptPreference.default,
-    val geminiTranslationPrompt: String = GeminiTranslationPromptPreference.default,
-    val geminiInsightPrompt: String = GeminiInsightPromptPreference.default,
-    val codexApiKey: String = CodexApiKeyPreference.default,
-    val codexModel: String = CodexModelPreference.default,
-    val codexTranslationModel: String = CodexTranslationModelPreference.default,
-    val codexInsightModel: String = CodexInsightModelPreference.default,
-    val openAiBaseUrl: String = OpenAiBaseUrlPreference.default,
+    val chatGptTranslationLanguage: String = ChatGptTranslationPreference.defaultLanguage,
 
     // TTS
     val ttsConfig: String = TtsConfigPreference.default,

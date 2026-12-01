@@ -49,11 +49,14 @@ fun FeedOptionView(
     onAddNewGroup: () -> Unit = {},
     onFeedUrlClick: () -> Unit = {},
     onFeedUrlLongClick: () -> Unit = {},
+    managementContent: @Composable () -> Unit = {},
 ) {
 
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
         EditableUrl(text = link, onClick = onFeedUrlClick, onLongClick = onFeedUrlLongClick)
         Spacer(modifier = Modifier.height(26.dp))
+
+        managementContent()
 
         Preset(
             selectedAllowNotificationPreset = selectedAllowNotificationPreset,

@@ -2,10 +2,6 @@ package me.ash.reader.ui.component.webview
 
 import android.util.Log
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import me.ash.reader.domain.service.ExplanationRequest
-import me.ash.reader.domain.service.ExplanationAnswer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,7 +41,6 @@ fun RYWebView(
     content: String,
     documentKey: String = "",
     refererDomain: String? = null,
-    onExplain: (suspend (ExplanationRequest) -> ExplanationAnswer)? = null,
     onImageClick: ((imgUrl: String, altText: String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -95,14 +90,9 @@ fun RYWebView(
             )
         }
 
-    val scope = rememberCoroutineScope()
-    val currentExplain = rememberUpdatedState(onExplain)
-    val bridge = remember(webView) { ExplanationBridge(webView, scope) { currentExplain.value!!.invoke(it) } }
     DisposableEffect(webView) {
-        webView.addJavascriptInterface(bridge, "ReadYouExplain")
-        onDispose { bridge.dispose(); webView.removeJavascriptInterface("ReadYouExplain"); webView.destroy() }
+        onDispose { webView.destroy() }
     }
-    val noteScript = remember { context.assets.open("reading-notes.js").bufferedReader().use { it.readText() } }
     val cleanContent = remember(content) { safeReadingHtml(content) }
     val fontPath =
         if (readingFonts is ReadingFontsPreference.External)
@@ -122,7 +112,6 @@ fun RYWebView(
                 Log.i("RLog", "readingFont: ${context.filesDir.absolutePath}")
 
                 settings.defaultFontSize = fontSize
-                explanationsEnabled = onExplain != null
                 val html = WebViewHtml.HTML.format(
                         WebViewStyle.get(
                             fontSize = fontSize,
@@ -147,11 +136,10 @@ fun RYWebView(
                         ),
                         refererDomain?.let { domain -> "https://$domain/" }.orEmpty(),
                         cleanContent,
-                        WebViewScript.get(boldCharacters.value) + if (onExplain != null) noteScript else "",
+                        WebViewScript.get(boldCharacters.value),
                     )
                 if (tag != (documentKey to html)) {
                     tag = documentKey to html
-                    bridge.newDocument()
                     loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
                 }
             }

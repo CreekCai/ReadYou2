@@ -1,0 +1,206 @@
+package me.ash.reader.domain.service
+
+import androidx.room.withTransaction
+import androidx.work.WorkManager
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.ash.reader.domain.model.article.Article
+import me.ash.reader.domain.model.feed.Feed
+import me.ash.reader.domain.model.feed.FeedRewriteSettings
+import me.ash.reader.domain.model.feed.FeedRewriteStatus
+import me.ash.reader.domain.model.feed.PendingFeedRewrite
+import me.ash.reader.domain.repository.ArticleDao
+import me.ash.reader.domain.repository.FeedDao
+import me.ash.reader.infrastructure.android.NotificationHelper
+import me.ash.reader.infrastructure.db.AndroidDatabase
+import me.ash.reader.infrastructure.di.ApplicationScope
+import me.ash.reader.infrastructure.rss.RssHelper
+
+@Singleton
+class FeedRewriteService @Inject constructor(
+    private val database: AndroidDatabase,
+    private val articleDao: ArticleDao,
+    private val feedDao: FeedDao,
+    private val chatGpt: ChatGptService,
+    private val rssHelper: RssHelper,
+    private val notifications: NotificationHelper,
+    private val workManager: WorkManager,
+    @ApplicationScope scope: CoroutineScope,
+) {
+    private val dao = database.feedRewriteDao()
+
+    init {
+        scope.launch {
+            chatGpt.authorizedAccountId.collect { accountId ->
+                if (accountId != null) {
+                    dao.pendingFeeds(accountId).forEach(::schedule)
+                }
+            }
+        }
+    }
+
+    fun observe(feedId: String): Flow<FeedRewriteSettings?> = dao.observe(feedId)
+
+    fun observePending(feedId: String): Flow<List<PendingFeedRewrite>> =
+        dao.observePending(feedId)
+
+    fun isAuthorized(settings: FeedRewriteSettings): Boolean =
+        chatGpt.session.value.canUseAi && chatGpt.accountId == settings.accountId
+
+    suspend fun enable(feedId: String, language: String) {
+        val accountId = chatGpt.accountId
+        check(chatGpt.session.value.canUseAi && accountId != null) {
+            "请先登录 ChatGPT 并授权使用套餐。"
+        }
+        val targetLanguage = language.trim()
+        require(targetLanguage.isNotEmpty() && targetLanguage.length <= 80)
+        dao.save(FeedRewriteSettings(feedId = feedId, language = targetLanguage, accountId = accountId))
+        schedule(feedId)
+    }
+
+    suspend fun disable(feedId: String) {
+        database.withTransaction {
+            dao.remove(feedId)
+            dao.releasePending(feedId)
+        }
+        FeedRewriteWorker.cancel(workManager, feedId)
+        WidgetUpdateWorker.enqueueOneTimeWork(workManager)
+    }
+
+    fun retry(feedId: String) {
+        FeedRewriteWorker.enqueue(workManager, feedId, expediteRetry = true)
+    }
+
+    internal suspend fun schedulePending(rssAccountId: Int) {
+        val accountId = chatGpt.accountId ?: return
+        dao.pendingFeeds(accountId, rssAccountId).forEach(::schedule)
+    }
+
+    /**
+     * Store the original and its pending state together so a list observer never receives
+     * the original briefly between ingestion and applying the gate.
+     */
+    suspend fun ingest(articles: List<Article>, localFeed: Feed? = null): List<Article> {
+        if (articles.isEmpty()) return emptyList()
+        val inserted = database.withTransaction {
+            val fresh = if (localFeed != null) {
+                val existingLinks = articles.map { it.link }.distinct().chunked(500).flatMap { links ->
+                    articleDao.queryArticlesByLinks(links, localFeed.id, localFeed.accountId)
+                }.mapTo(mutableSetOf()) { it.link }
+                articles.filter { existingLinks.add(it.link) }
+            } else articles
+            val settings = fresh.map { it.feedId }.distinct().chunked(500)
+                .flatMap { dao.findAll(it) }.associateBy { it.feedId }
+            val staged = fresh.map { article ->
+                val rewrite = settings[article.feedId]
+                if (rewrite == null) article else article.copy(
+                    rewriteStatus = FeedRewriteStatus.QUEUED,
+                    rewriteLanguage = rewrite.language,
+                )
+            }
+            staged.zip(articleDao.insertNewList(staged)).mapNotNull { (article, rowId) ->
+                article.takeIf { rowId != -1L }
+            }
+        }
+        return inserted.filter { it.rewriteStatus == 0 }
+    }
+
+    internal suspend fun process(feedId: String): Boolean {
+        val settings = dao.find(feedId) ?: return true
+        if (!isAuthorized(settings)) return true
+
+        val pending = dao.pending(feedId, settings.accountId, ITEMS_PER_RUN)
+        var retryNeeded = pending.size == ITEMS_PER_RUN
+        val readyToNotify = mutableListOf<Article>()
+        try {
+            for (candidate in pending) {
+                currentCoroutineContext().ensureActive()
+                if (!isAuthorized(settings)) break
+                val article = dao.pendingArticle(candidate.id, settings.accountId) ?: continue
+                try {
+                    val text = readSource(article)
+                    if (text == null) {
+                        dao.setPendingStatus(article.id, settings.accountId, FeedRewriteStatus.WAITING_FOR_SOURCE)
+                        retryNeeded = true
+                        continue
+                    }
+                    if (!isAuthorized(settings) || dao.find(feedId)?.accountId != settings.accountId) break
+                    val language = checkNotNull(article.rewriteLanguage)
+                    val result = chatGpt.rewrite(article.title, text, language, settings.accountId)
+                    if (!isAuthorized(settings)) break
+                    val title = result.title.trim()
+                    val content = result.content.trim()
+                    check(title.isNotBlank() && content.isNotBlank())
+                    if (dao.complete(article.id, settings.accountId, title, content) != 0) {
+                        articleDao.queryById(article.id)?.article?.takeIf { it.isUnread }
+                            ?.let(readyToNotify::add)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: ChatGptException) {
+                    dao.setPendingStatus(article.id, settings.accountId, error.reason.rewriteStatus)
+                    when (error.reason) {
+                        ChatGptFailure.Authentication, ChatGptFailure.PlanAuthorization -> break
+                        ChatGptFailure.UsageLimit, ChatGptFailure.Network -> {
+                            retryNeeded = true
+                            break
+                        }
+                        ChatGptFailure.RequestFailed -> retryNeeded = true
+                    }
+                } catch (_: Exception) {
+                    dao.setPendingStatus(article.id, settings.accountId, FeedRewriteStatus.FAILED)
+                    retryNeeded = true
+                }
+            }
+        } finally {
+            if (readyToNotify.isNotEmpty()) {
+                withContext(NonCancellable) {
+                    WidgetUpdateWorker.enqueueOneTimeWork(workManager)
+                    feedDao.queryById(feedId)?.let { notifications.notify(it, readyToNotify) }
+                }
+            }
+        }
+        return !isAuthorized(settings) || !retryNeeded
+    }
+
+    private fun schedule(feedId: String) = FeedRewriteWorker.enqueue(workManager, feedId)
+
+    private suspend fun readSource(article: Article): String? {
+        if (article.rewriteSourceIsFull) {
+            plainText(article.rawDescription, article.link)?.let { return it }
+        }
+        if (!article.rewriteLinkIsArticle || article.link.isBlank()) return null
+        return try {
+            plainText(rssHelper.parseFullContent(article.link, article.title), article.link)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun plainText(html: String, baseUrl: String): String? =
+        runCatching { articleText(html, baseUrl) }.getOrNull()
+
+    private val ChatGptFailure.rewriteStatus: Int
+        get() = when (this) {
+            ChatGptFailure.Authentication -> FeedRewriteStatus.AUTHENTICATION_REQUIRED
+            ChatGptFailure.PlanAuthorization -> FeedRewriteStatus.PLAN_REQUIRED
+            ChatGptFailure.UsageLimit -> FeedRewriteStatus.USAGE_LIMIT
+            ChatGptFailure.Network -> FeedRewriteStatus.NETWORK_ERROR
+            ChatGptFailure.RequestFailed -> FeedRewriteStatus.FAILED
+        }
+
+    private companion object {
+        const val ITEMS_PER_RUN = 20
+    }
+}

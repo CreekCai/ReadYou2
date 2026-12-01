@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chatgpt_title">ChatGPT</string>
+    <string name="chatgpt_settings_desc">Sign in and set your translation language</string>
+    <string name="chatgpt_plan_desc">Summaries, translations and subscription rewrites use the ChatGPT plan you authorize. Manage your usage in ChatGPT.</string>
+    <string name="chatgpt_signed_out">Signed out</string>
+    <string name="chatgpt_needs_plan">Signed in. Authorize ChatGPT plan usage to use AI features.</string>
+    <string name="chatgpt_connected">Using your ChatGPT plan</string>
+    <string name="chatgpt_sign_in">Continue with ChatGPT</string>
+    <string name="chatgpt_use_other_account">Use a different account</string>
+    <string name="chatgpt_manage_usage">Manage usage</string>
+    <string name="chatgpt_sign_out">Sign out</string>
+    <string name="chatgpt_revoke_unconfirmed">Signed out on this device. To revoke access in ChatGPT, use your account settings.</string>
+    <string name="chatgpt_translation_language">Translation language</string>
+    <string name="chatgpt_translation_language_hint">Enter a language name, such as English or Simplified Chinese.</string>
+    <string name="chatgpt_welcome_done">Got it</string>
+    <string name="chatgpt_sign_in_failed">ChatGPT sign-in or authorization did not complete. Please try again.</string>
+    <string name="chatgpt_sign_out_failed">Unable to sign out. Please try again.</string>
+    <string name="chatgpt_language_save_failed">Could not save the setting. Please try again.</string>
+    <string name="chatgpt_unreachable">Could not reach ChatGPT. Please try again later.</string>
+</resources>

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -21,16 +20,14 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.util.Date
 import me.ash.reader.R
@@ -50,7 +47,6 @@ import me.ash.reader.ui.page.adaptive.SummarizationState
 fun Content(
     modifier: Modifier = Modifier,
     content: String,
-    originalContent: String = "",
     feedName: String,
     title: String,
     author: String? = null,
@@ -63,11 +59,10 @@ fun Content(
     onImageClick: ((imgUrl: String, altText: String) -> Unit)? = null,
     summarizationState: SummarizationState = SummarizationState.Idle,
     isSummaryVisible: Boolean = true,
+    showOriginalLink: Boolean = false,
+    showingOriginalDescription: Boolean = false,
+    onToggleOriginalDescription: () -> Unit = {},
 ) {
-    val explanation: ExplanationViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
-    val noteScope = rememberCoroutineScope()
-    val nativeNotes = remember(content, title, link) { NativeExplanationState(noteScope) { explanation.answer(title, link.orEmpty(), content, it.copy(originalContent = originalContent)) } }
-    DisposableEffect(nativeNotes) { onDispose { nativeNotes.stop() } }
     val context = LocalContext.current
     val subheadUpperCase = LocalReadingSubheadUpperCase.current
     val renderer = LocalReadingRenderer.current
@@ -88,14 +83,25 @@ fun Content(
                         modifier = Modifier.roundClick { link?.let { uriHandler.openUri(it) } },
                     )
                 }
+                if (showOriginalLink) {
+                    TextButton(onClick = {
+                        if (link.isNullOrBlank()) onToggleOriginalDescription()
+                        else uriHandler.openUri(link)
+                    }) {
+                        Text(stringResource(
+                            if (showingOriginalDescription) R.string.reader_view_rewrite
+                            else R.string.reader_view_original
+                        ))
+                    }
+                }
             }
         }
-        
-    val simpleSummary =
+
+    val summaryCard =
         @Composable {
             AiContentCard(
                 modifier = Modifier.then(maxWidthModifier),
-                title = "AI Summary",
+                title = stringResource(R.string.ai_summary),
                 visible = isSummaryVisible && summarizationState !is SummarizationState.Idle,
                 loading = summarizationState is SummarizationState.Loading,
                 content = (summarizationState as? SummarizationState.Success)?.summary,
@@ -125,15 +131,14 @@ fun Content(
                             Spacer(modifier = Modifier.height(64.dp))
                             // padding
                             headline()
-                            
-                            simpleSummary()
+
+                            summaryCard()
 
                             RYWebView(
                                 modifier = Modifier.fillMaxSize(),
                                 content = content,
                                 documentKey = link.orEmpty() + title,
                                 refererDomain = link.extractDomain(),
-                                onExplain = { explanation.answer(title, link.orEmpty(), content, it.copy(originalContent = originalContent)) },
                                 onImageClick = onImageClick,
                             )
                             Spacer(modifier = Modifier.height(128.dp))
@@ -148,7 +153,7 @@ fun Content(
             ReadingRendererPreference.NativeComponent -> {
                 SelectionContainer {
                     LazyColumn(
-                        modifier = modifier.fillMaxSize().imePadding().drawVerticalScrollIndicator(listState),
+                        modifier = modifier.fillMaxSize().drawVerticalScrollIndicator(listState),
                         state = listState,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -159,66 +164,14 @@ fun Content(
                             Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
                             headline()
                         }
-                        
-                        // AI summary and insight cards
-                        if (isSummaryVisible && summarizationState !is SummarizationState.Idle) {
-                             item {
-                                Surface(
-                                    modifier = Modifier
-                                        .then(maxWidthModifier)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                        .fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    tonalElevation = 2.dp
-                                ) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
-                                        Text(
-                                            text = "AI Summary",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(bottom = 8.dp)
-                                        )
-                                        when (summarizationState) {
-                                            is SummarizationState.Loading -> LoadingIndicator(modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally))
-                                            is SummarizationState.Error -> Text(
-                                                text = (summarizationState as SummarizationState.Error).message,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                            is SummarizationState.Success -> {
-                                                 // The actual content is rendered below via Reader to support HTML/Markdown.
-                                                 // This block is kept empty for success state as content is rendered separately.
-                                                 // Ideally we would want to render it here, but Reader requires LazyListScope.
-                                            }
-                                            else -> {} 
-                                        }
-                                    }
-                                }
-                            }
 
-                            if (summarizationState is SummarizationState.Success) {
-                                Reader(
-                                    context = context,
-                                    subheadUpperCase = false,
-                                    link = "",
-                                    content = (summarizationState as SummarizationState.Success).summary,
-                                    onImageClick = null,
-                                    onLinkClick = { uriHandler.openUri(it) }
-                                )
-                                
-                                item {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                }
-                            }
-                        }
+                        item { summaryCard() }
 
                         Reader(
                             context = context,
                             subheadUpperCase = subheadUpperCase.value,
                             link = link ?: "",
                             content = content,
-                            explanation = nativeNotes,
                             onImageClick = onImageClick,
                             onLinkClick = { uriHandler.openUri(it) },
                         )

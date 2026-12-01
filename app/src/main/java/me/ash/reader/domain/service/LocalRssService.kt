@@ -42,6 +42,7 @@ constructor(
     private val workManager: WorkManager,
     private val accountService: AccountService,
     private val syncLogger: SyncLogger,
+    private val feedRewriteService: FeedRewriteService,
 ) :
     AbstractRssRepository(
         articleDao,
@@ -71,7 +72,7 @@ constructor(
 
             val feedsToSync =
                 when {
-                    feedId != null -> listOfNotNull(feedDao.queryById(feedId))
+                    feedId != null -> listOfNotNull(feedDao.queryById(feedId)?.takeIf { it.accountId == accountId })
                     groupId != null -> feedDao.queryByGroupId(accountId, groupId)
                     else -> feedDao.queryAll(accountId)
                 }
@@ -92,9 +93,9 @@ constructor(
                                 }
 
                             val newArticles =
-                                articleDao.insertListIfNotExist(
+                                feedRewriteService.ingest(
                                     articles = fetchedArticles,
-                                    feed = currentFeed,
+                                    localFeed = currentFeed,
                                 )
                             if (currentFeed.isNotification && newArticles.isNotEmpty()) {
                                 notificationHelper.notify(

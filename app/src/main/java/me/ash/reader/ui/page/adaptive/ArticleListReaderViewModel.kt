@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +26,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import me.ash.reader.R
 import me.ash.reader.domain.data.ArticlePagingListUseCase
 import me.ash.reader.domain.data.DiffMapHolder
 import me.ash.reader.domain.data.FilterState
@@ -37,26 +40,24 @@ import me.ash.reader.domain.model.article.ArticleAiContent
 import me.ash.reader.domain.model.article.ArticleFlowItem
 import me.ash.reader.domain.model.article.ArticleWithFeed
 import me.ash.reader.domain.repository.ArticleAiContentDao
-import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.model.general.MarkAsReadConditions
-import me.ash.reader.domain.service.ArticleInsightWorker
-import me.ash.reader.domain.service.GeminiService
+import me.ash.reader.domain.service.ChatGptException
+import me.ash.reader.domain.service.ChatGptService
+import me.ash.reader.domain.service.ChatGptSessionState
 import me.ash.reader.domain.service.GoogleReaderRssService
 import me.ash.reader.domain.service.LocalRssService
 import me.ash.reader.domain.service.RssService
 import me.ash.reader.domain.service.SyncWorker
 import me.ash.reader.infrastructure.android.AndroidImageDownloader
+import me.ash.reader.infrastructure.android.AndroidStringsHelper
 import me.ash.reader.infrastructure.android.TextToSpeechManager
 import me.ash.reader.infrastructure.di.ApplicationScope
 import me.ash.reader.infrastructure.di.IODispatcher
-import me.ash.reader.infrastructure.preference.GeminiModelPreference
-import me.ash.reader.infrastructure.preference.AiProviderPreference
 import me.ash.reader.infrastructure.preference.PullToLoadNextFeedPreference
 import me.ash.reader.infrastructure.preference.SettingsProvider
 import me.ash.reader.infrastructure.rss.ReaderCacheHelper
+import org.jsoup.nodes.Entities
 import timber.log.Timber
-
-private const val TAG = "FlowViewModel"
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -74,153 +75,127 @@ constructor(
     val textToSpeechManager: TextToSpeechManager,
     private val imageDownloader: AndroidImageDownloader,
     private val articleListUseCase: ArticlePagingListUseCase,
-    private val geminiService: GeminiService,
+    private val chatGptService: ChatGptService,
     private val articleAiContentDao: ArticleAiContentDao,
+    private val strings: AndroidStringsHelper,
     private val workManager: WorkManager,
 ) : ViewModel() {
 
     private val _summarizationState = MutableStateFlow<SummarizationState>(SummarizationState.Idle)
     val summarizationState: StateFlow<SummarizationState> = _summarizationState.asStateFlow()
 
-    private val _isSummaryVisible = MutableStateFlow(true)
+    private val _isSummaryVisible = MutableStateFlow(false)
     val isSummaryVisible: StateFlow<Boolean> = _isSummaryVisible.asStateFlow()
 
-    private val _insightState = MutableStateFlow<InsightState>(InsightState.Idle)
-    val insightState: StateFlow<InsightState> = _insightState.asStateFlow()
-
     private var summaryJob: Job? = null
+    private var articleLoadJob: Job? = null
+    private var contentJob: Job? = null
 
-    fun summarizeArticle() {
-        if (_summarizationState.value is SummarizationState.Loading) {
-            return
+    fun summarizeArticle(onSignIn: () -> Unit) {
+        if (articleLoadJob?.isActive == true) return
+        when (_summarizationState.value) {
+            SummarizationState.Loading -> return
+            is SummarizationState.Success -> {
+                _isSummaryVisible.update { !it }
+                return
+            }
+            else -> Unit
         }
-        if (_summarizationState.value is SummarizationState.Success) {
-            _isSummaryVisible.update { !it }
+
+        val snapshot = _readerState.value
+        val articleId = snapshot.articleId ?: return
+        if (!checkAiAccess(onSignIn)) return
+
+        val currentText = snapshot.content.articleText()
+        _isSummaryVisible.value = true
+        if (currentText == null) {
+            _summarizationState.value =
+                SummarizationState.Error(strings.getString(R.string.reader_no_article_content))
             return
         }
 
-        val articleId = readerStateStateFlow.value.articleId ?: return
-        val currentText = readerStateStateFlow.value.content.text
-        if (currentText.isNullOrBlank()) {
-             _summarizationState.value = SummarizationState.Error("No content to summarize")
-            return
-        }
-        
-        summaryJob?.cancel()
+        _summarizationState.value = SummarizationState.Loading
         summaryJob = viewModelScope.launch {
-            _isSummaryVisible.value = true
-            _summarizationState.value = SummarizationState.Loading
-            articleAiContentDao.upsert(
-                ArticleAiContent(
-                    articleId = articleId,
-                    type = ArticleAiContent.Type.SUMMARY,
-                    status = ArticleAiContent.Status.RUNNING,
-                    model = settingsProvider.settings.currentSummaryModel(),
-                    prompt = settingsProvider.settings.geminiPrompt,
-                    updatedAt = Date(),
-                )
-            )
             try {
-                val summary = geminiService.summarize(currentText)
+                val summary = chatGptService.summarize(currentText)
                 articleAiContentDao.upsert(
                     ArticleAiContent(
                         articleId = articleId,
                         type = ArticleAiContent.Type.SUMMARY,
                         status = ArticleAiContent.Status.SUCCESS,
                         content = summary,
-                        model = settingsProvider.settings.currentSummaryModel(),
-                        prompt = settingsProvider.settings.geminiPrompt,
-                        updatedAt = Date(),
                     )
                 )
-                _summarizationState.value = SummarizationState.Success(summary)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                val message = e.message ?: "Unknown error"
-                articleAiContentDao.upsert(
-                    ArticleAiContent(
-                        articleId = articleId,
-                        type = ArticleAiContent.Type.SUMMARY,
-                        status = ArticleAiContent.Status.FAILED,
-                        errorMessage = message,
-                        model = settingsProvider.settings.currentSummaryModel(),
-                        prompt = settingsProvider.settings.geminiPrompt,
-                        updatedAt = Date(),
+                if (_readerState.value.articleId == articleId) {
+                    _summarizationState.value = SummarizationState.Success(summary)
+                }
+            } catch (error: CancellationException) {
+                if (currentCoroutineContext().isActive && _readerState.value.articleId == articleId) {
+                    _summarizationState.value = SummarizationState.Idle
+                    _isSummaryVisible.value = false
+                }
+                throw error
+            } catch (error: Exception) {
+                if (_readerState.value.articleId == articleId) {
+                    _summarizationState.value = SummarizationState.Error(
+                        (error as? ChatGptException)?.message
+                            ?: strings.getString(R.string.reader_summary_failed)
                     )
-                )
-                _summarizationState.value = SummarizationState.Error(message)
+                }
             }
         }
     }
 
-    fun translateArticle() {
-        val snapshot = readerStateStateFlow.value
-        val currentText = snapshot.content.text
-        if (currentText.isNullOrBlank()) {
-            _readerState.update { it.copy(content = ReaderState.Error("No content to translate")) }
+    fun translateArticle(onSignIn: () -> Unit, onError: (String) -> Unit) {
+        if (articleLoadJob?.isActive == true) return
+        val snapshot = _readerState.value
+        val articleId = snapshot.articleId ?: return
+        if (!checkAiAccess(onSignIn) || snapshot.content is ReaderState.Loading) return
+
+        val originalContent =
+            (snapshot.content as? ReaderState.TranslatedContent)?.source ?: snapshot.content
+        val currentText = originalContent.articleText()
+        if (currentText == null) {
+            onError(strings.getString(R.string.reader_no_article_content))
             return
         }
-        
-        viewModelScope.launch {
-            _readerState.update { it.copy(content = ReaderState.Loading) }
+
+        _readerState.update { it.copy(content = ReaderState.Loading) }
+        contentJob = viewModelScope.launch {
             try {
-                val translation = geminiService.translate(currentText)
-                _readerState.update { if (it.articleId == snapshot.articleId) it.copy(content = ReaderState.FullContent(translation,
-                    (snapshot.content as? ReaderState.FullContent)?.originalContent ?: currentText)) else it }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e
-            } catch (e: Exception) {
-                _readerState.update { if (it.articleId == snapshot.articleId) it.copy(content = snapshot.content) else it }
+                val translation = chatGptService.translate(currentText)
+                if (_readerState.value.articleId == articleId) {
+                    _readerState.update {
+                        it.copy(
+                            content = ReaderState.TranslatedContent(
+                                plainTextReadingHtml(translation),
+                                originalContent,
+                            )
+                        )
+                    }
+                }
+            } catch (error: CancellationException) {
+                if (currentCoroutineContext().isActive && _readerState.value.articleId == articleId) {
+                    _readerState.update { it.copy(content = snapshot.content) }
+                }
+                throw error
+            } catch (error: Exception) {
+                if (_readerState.value.articleId == articleId) {
+                    _readerState.update { it.copy(content = snapshot.content) }
+                    onError(
+                        (error as? ChatGptException)?.message
+                            ?: strings.getString(R.string.reader_translation_failed)
+                    )
+                }
             }
         }
     }
 
-    fun generateInsight() {
-        if (_insightState.value is InsightState.Loading) {
-            return
-        }
-
-        val articleId = readerStateStateFlow.value.articleId ?: return
-
-        viewModelScope.launch {
-            _insightState.value = InsightState.Loading
-            articleAiContentDao.upsert(
-                ArticleAiContent(
-                    articleId = articleId,
-                    type = ArticleAiContent.Type.INSIGHT,
-                    status = ArticleAiContent.Status.RUNNING,
-                    model = settingsProvider.settings.currentInsightModel(),
-                    prompt = settingsProvider.settings.geminiInsightPrompt,
-                    updatedAt = Date(),
-                )
-            )
-            ArticleInsightWorker.enqueue(workManager, articleId)
-        }
-    }
-
-    fun clearSummarizationState() {
-        val articleId = readerStateStateFlow.value.articleId
-        summaryJob?.cancel()
-        summaryJob = null
-        _summarizationState.value = SummarizationState.Idle
-        _isSummaryVisible.value = true
-        if (articleId != null) {
-            viewModelScope.launch {
-                articleAiContentDao.delete(articleId, ArticleAiContent.Type.SUMMARY)
-            }
-        }
-    }
-
-    fun clearInsightState() {
-        val articleId = readerStateStateFlow.value.articleId
-        if (articleId != null) {
-            ArticleInsightWorker.cancel(workManager, articleId)
-        }
-        _insightState.value = InsightState.Idle
-        if (articleId != null) {
-            viewModelScope.launch {
-                articleAiContentDao.delete(articleId, ArticleAiContent.Type.INSIGHT)
-            }
-        }
+    private fun checkAiAccess(onSignIn: () -> Unit): Boolean {
+        val session = chatGptService.session.value
+        if (session.canUseAi) return true
+        if (session != ChatGptSessionState.Loading) onSignIn()
+        return false
     }
 
     val flowUiState: StateFlow<FlowUiState?> =
@@ -422,124 +397,115 @@ constructor(
     private val currentArticle: Article?
         get() = readingUiState.value.articleWithFeed?.article
 
-    private val currentFeed: Feed?
-        get() = readingUiState.value.articleWithFeed?.feed
-
-    private var aiContentJob: Job? = null
-
     fun initData(articleId: String, listIndex: Int? = null) {
-        viewModelScope.launch {
-            aiContentJob?.cancel()
-            _summarizationState.value = SummarizationState.Idle
-            _isSummaryVisible.value = true
-            _insightState.value = InsightState.Idle
-            observeAiContent(articleId)
+        cancelReadingWork()
+        _summarizationState.value = SummarizationState.Idle
+        _isSummaryVisible.value = false
 
+        articleLoadJob = viewModelScope.launch {
             val snapshotList = articleListUseCase.itemSnapshotList
-
             val itemByIndex =
-                listIndex?.let { snapshotList.getOrNull(it) as? ArticleFlowItem.Article }
-
-            val itemFromList =
-                if (itemByIndex != null && itemByIndex.articleWithFeed.article.id != articleId) {
-                    itemByIndex
-                } else {
-                    snapshotList.find { item ->
-                        item is ArticleFlowItem.Article &&
-                            item.articleWithFeed.article.id == articleId
-                    } as? ArticleFlowItem.Article
-                }
-
+                (listIndex?.let { snapshotList.getOrNull(it) } as? ArticleFlowItem.Article)
+                    ?.articleWithFeed?.takeIf { it.article.id == articleId }
             val item =
-                itemByIndex?.articleWithFeed
-                    ?: (itemFromList?.articleWithFeed
-                        ?: rssService.get().findArticleById(articleId)!!)
+                itemByIndex ?: snapshotList.firstNotNullOfOrNull { item ->
+                    (item as? ArticleFlowItem.Article)?.articleWithFeed
+                        ?.takeIf { it.article.id == articleId }
+                } ?: rssService.get().findArticleById(articleId)
+            if (item == null) {
+                _readingUiState.value = ReadingUiState()
+                _readerState.value = ReaderState()
+                return@launch
+            }
+            val (article, feed) = item
+            val cachedSummary = articleAiContentDao.query(article.id, ArticleAiContent.Type.SUMMARY)
+            val content =
+                when {
+                    article.rewrittenContent != null -> article.descriptionForReading()
+                    feed.isFullContent ->
+                        readerCacheHelper.readFullContent(article.id).getOrNull()
+                            ?.let { ReaderState.FullContent(it) } ?: ReaderState.Loading
+                    else -> article.descriptionForReading()
+                }
 
             if (diffMapHolder.checkIfUnread(item)) {
                 diffMapHolder.updateDiff(item, isUnread = false)
             }
-            item.run {
-                _readingUiState.update {
-                    it.copy(articleWithFeed = this, isStarred = article.isStarred, isUnread = false)
-                }
-                _readerState.update {
-                    it.copy(
-                            articleId = article.id,
-                            feedName = feed.name,
-                            title = article.title,
-                            author = article.author,
-                            link = article.link,
-                            publishedDate = article.date,
-                        )
-                        .prefetchArticleId()
-                        .renderContent(this)
-                }
-            }
+            _readingUiState.value = ReadingUiState(item, isStarred = article.isStarred)
+            _summarizationState.value = cachedSummary
+                ?.takeIf { it.status == ArticleAiContent.Status.SUCCESS }
+                ?.content?.takeIf { it.isNotBlank() }
+                ?.let { SummarizationState.Success(it) } ?: SummarizationState.Idle
+            _readerState.value = ReaderState(
+                articleId = article.id,
+                feedName = feed.name,
+                title = article.displayTitle,
+                author = article.author,
+                link = article.link,
+                publishedDate = article.date,
+                content = content,
+            ).prefetchArticleId()
+            if (content == ReaderState.Loading) renderFullContent()
         }
     }
 
     fun clearReadingData() {
-        aiContentJob?.cancel()
-        aiContentJob = null
-        _readingUiState.update { ReadingUiState() }
-        _readerState.update { ReaderState() }
-        clearSummarizationState()
-        clearInsightState()
+        cancelReadingWork()
+        _readingUiState.value = ReadingUiState()
+        _readerState.value = ReaderState()
+        _summarizationState.value = SummarizationState.Idle
+        _isSummaryVisible.value = false
     }
 
-    suspend fun ReaderState.renderContent(articleWithFeed: ArticleWithFeed): ReaderState {
-        val contentState =
-            if (articleWithFeed.feed.isFullContent) {
-                val fullContent =
-                    readerCacheHelper.readFullContent(articleWithFeed.article.id).getOrNull()
-                if (fullContent != null) ReaderState.FullContent(fullContent)
-                else {
-                    renderFullContent()
-                    ReaderState.Loading
-                }
-            } else ReaderState.Description(articleWithFeed.article.rawDescription)
-
-        return copy(content = contentState)
+    private fun cancelReadingWork() {
+        articleLoadJob?.cancel()
+        contentJob?.cancel()
+        summaryJob?.cancel()
     }
 
     fun renderDescriptionContent() {
+        contentJob?.cancel()
+        val article = currentArticle ?: return
         _readerState.update {
             it.copy(
-                content = ReaderState.Description(content = currentArticle?.rawDescription ?: "")
+                title = article.displayTitle,
+                content = article.descriptionForReading(),
+                showingOriginalDescription = false,
+            )
+        }
+    }
+
+    fun toggleOriginalDescription() {
+        if (_readerState.value.showingOriginalDescription) {
+            renderDescriptionContent()
+            return
+        }
+        val article = currentArticle ?: return
+        contentJob?.cancel()
+        _readerState.update {
+            it.copy(
+                title = article.title,
+                content = ReaderState.Description(article.rawDescription),
+                showingOriginalDescription = true,
             )
         }
     }
 
     fun renderFullContent() {
-        val fetchJob =
-            viewModelScope.launch {
-                readerCacheHelper
-                    .readOrFetchFullContent(currentArticle!!)
-                    .onSuccess { content ->
-                        _readerState.update {
-                            it.copy(content = ReaderState.FullContent(content = content))
-                        }
-                    }
-                    .onFailure { th ->
-                        _readerState.update {
-                            it.copy(content = ReaderState.Error(th.message.toString()))
-                        }
-                    }
+        val article = currentArticle ?: return
+        contentJob?.cancel()
+        _readerState.update { it.copy(content = ReaderState.Loading) }
+        contentJob = viewModelScope.launch {
+            val content = readerCacheHelper.readOrFetchFullContent(article).fold(
+                onSuccess = { ReaderState.FullContent(it) },
+                onFailure = {
+                    if (it is CancellationException) throw it
+                    ReaderState.Error(it.message.orEmpty())
+                },
+            )
+            if (_readerState.value.articleId == article.id) {
+                _readerState.update { it.copy(content = content) }
             }
-        viewModelScope.launch {
-            delay(100L)
-            if (fetchJob.isActive) {
-                setLoading()
-            }
-        }
-    }
-
-    fun updateReadStatus(isUnread: Boolean) {
-        readingUiState.value.articleWithFeed?.let {
-            diffMapHolder.updateDiff(it, isUnread = isUnread)
-        }
-        _readingUiState.update {
-            it.copy(isUnread = diffMapHolder.checkIfUnread(it.articleWithFeed!!))
         }
     }
 
@@ -552,24 +518,6 @@ constructor(
         }
     }
 
-    private fun setLoading() {
-        _readerState.update { it.copy(content = ReaderState.Loading) }
-    }
-
-    private fun observeAiContent(articleId: String) {
-        aiContentJob =
-            viewModelScope.launch {
-                combine(
-                    articleAiContentDao.observe(articleId, ArticleAiContent.Type.SUMMARY),
-                    articleAiContentDao.observe(articleId, ArticleAiContent.Type.INSIGHT),
-                ) { summary, insight -> summary to insight }
-                    .collect { (summary, insight) ->
-                        _summarizationState.value = summary.toSummarizationState()
-                        _insightState.value = insight.toInsightState()
-                    }
-            }
-    }
-
     fun ReaderState.prefetchArticleId(): ReaderState {
         val items = articleListUseCase.itemSnapshotList
         val currentId = currentArticle?.id
@@ -580,7 +528,7 @@ constructor(
         var previousArticle: ReaderState.PrefetchResult? = null
         var nextArticle: ReaderState.PrefetchResult? = null
 
-        if (index != -1 || currentId == null) {
+        if (index >= 0) {
             val prevIterator = items.listIterator(index)
             while (prevIterator.hasPrevious()) {
                 val previousIndex = prevIterator.previousIndex()
@@ -633,48 +581,19 @@ sealed class SummarizationState {
     data class Error(val message: String) : SummarizationState()
 }
 
-sealed class InsightState {
-    object Idle : InsightState()
-    object Loading : InsightState()
-    data class Success(val insight: String) : InsightState()
-    data class Error(val message: String) : InsightState()
-}
+private fun Article.descriptionForReading(): ReaderState.Description =
+    ReaderState.Description(rewrittenContent?.let(::plainTextReadingHtml) ?: rawDescription)
 
-private fun ArticleAiContent?.toSummarizationState(): SummarizationState =
-    when (this?.status) {
-        ArticleAiContent.Status.RUNNING -> SummarizationState.Loading
-        ArticleAiContent.Status.SUCCESS -> content?.let { SummarizationState.Success(it) }
-            ?: SummarizationState.Idle
-        ArticleAiContent.Status.FAILED -> SummarizationState.Error(errorMessage ?: "Unknown error")
-        else -> SummarizationState.Idle
-    }
+private fun ReaderState.ContentState.articleText(): String? =
+    if (this is ReaderState.Error) null else text?.takeIf { it.isNotBlank() }
 
-private fun ArticleAiContent?.toInsightState(): InsightState =
-    when (this?.status) {
-        ArticleAiContent.Status.RUNNING -> InsightState.Loading
-        ArticleAiContent.Status.SUCCESS -> content?.let { InsightState.Success(it) }
-            ?: InsightState.Idle
-        ArticleAiContent.Status.FAILED -> InsightState.Error(errorMessage ?: "Unknown error")
-        else -> InsightState.Idle
-    }
-
-private fun me.ash.reader.infrastructure.preference.Settings.currentSummaryModel(): String =
-    when (aiProvider) {
-        AiProviderPreference.OpenAI -> codexModel
-        else -> geminiModel
-    }
-
-private fun me.ash.reader.infrastructure.preference.Settings.currentInsightModel(): String =
-    when (aiProvider) {
-        AiProviderPreference.OpenAI -> codexInsightModel
-        else -> geminiInsightModel
-    }
+internal fun plainTextReadingHtml(text: String): String =
+    text.trim().lineSequence().joinToString(separator = "<br>") { Entities.escape(it) }
 
 data class FlowUiState(val pagerData: PagerData, val nextFilterState: FilterState? = null)
 
 data class ReadingUiState(
     val articleWithFeed: ArticleWithFeed? = null,
-    val isUnread: Boolean = false,
     val isStarred: Boolean = false,
 )
 
@@ -686,6 +605,7 @@ data class ReaderState(
     val link: String? = null,
     val publishedDate: Date = Date(0L),
     val content: ContentState = Loading,
+    val showingOriginalDescription: Boolean = false,
     val listIndex: Int? = null,
     val nextArticle: PrefetchResult? = null,
     val previousArticle: PrefetchResult? = null,
@@ -699,12 +619,15 @@ data class ReaderState(
                     is Description -> content
                     is Error -> message
                     is FullContent -> content
+                    is TranslatedContent -> content
                     Loading -> null
                 }
             }
     }
 
-    data class FullContent(val content: String, val originalContent: String? = null) : ContentState
+    data class FullContent(val content: String) : ContentState
+
+    data class TranslatedContent(val content: String, val source: ContentState) : ContentState
 
     data class Description(val content: String) : ContentState
 

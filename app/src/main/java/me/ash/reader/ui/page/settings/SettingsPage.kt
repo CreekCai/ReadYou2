@@ -114,8 +114,8 @@ fun SettingsPage(
                 }
                 item {
                     SelectableSettingGroupItem(
-                        title = stringResource(R.string.gemini_ai),
-                        desc = stringResource(R.string.gemini_ai_desc),
+                        title = stringResource(R.string.chatgpt_title),
+                        desc = stringResource(R.string.chatgpt_settings_desc),
                         icon = Icons.Outlined.AutoAwesome,
                         onClick = navigateToGeminiSettings
                     )

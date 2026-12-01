@@ -49,8 +49,24 @@ data class Article(
     var isReadLater: Boolean = false,
     @ColumnInfo
     var updateAt: Date? = null,
+    @ColumnInfo(defaultValue = "0")
+    val rewriteStatus: Int = 0,
+    val rewriteLanguage: String? = null,
+    val rewriteAttemptAt: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val rewriteSourceIsFull: Boolean = false,
+    @ColumnInfo(defaultValue = "1")
+    val rewriteLinkIsArticle: Boolean = true,
+    val rewrittenTitle: String? = null,
+    val rewrittenContent: String? = null,
 ) {
 
     @Ignore
     var dateString: String? = null
+
+    val displayTitle: String
+        get() = rewrittenTitle ?: title
+
+    val displayDescription: String
+        get() = rewrittenContent?.take(280) ?: shortDescription
 }

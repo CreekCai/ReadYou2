@@ -6,7 +6,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,7 +22,6 @@ fun ClearFeedDialog(
 ) {
     val context = LocalContext.current
     val feedOptionUiState = feedOptionViewModel.feedOptionUiState.collectAsStateValue()
-    val scope = rememberCoroutineScope()
     val toastString = stringResource(R.string.clear_articles_in_feed_toast, feedName)
 
     RYDialog(
@@ -41,10 +39,11 @@ fun ClearFeedDialog(
             Text(text = stringResource(R.string.clear_articles))
         },
         text = {
-            Text(text = stringResource(R.string.clear_articles_feed_tips, feedName))
+            Text(text = stringResource(R.string.feed_management_clear_confirmation, feedName))
         },
         confirmButton = {
             TextButton(
+                enabled = !feedOptionUiState.isUpdating,
                 onClick = {
                     feedOptionViewModel.clearFeed {
                         feedOptionViewModel.hideClearDialog()

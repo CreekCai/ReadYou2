@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1110" viewBox="0 0 1240 1110" role="img" aria-labelledby="title desc">
+<title id="title">Read You 0.17.39 功能树</title>
+<desc id="desc">主流程从添加订阅、找文章、读文章到分享。设置和桌面小组件是平行分支。每张卡片标明操作入口。</desc>
+<style>
+text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #183044; }
+.brand { font-size: 18px; fill: #4b6679; font-weight: 600; }
+.title { font-size: 46px; font-weight: 700; letter-spacing: 1px; }
+.caption { font-size: 18px; fill: #4b6679; }
+.root { font-size: 25px; font-weight: 700; fill: #fff; }
+.group { font-size: 26px; font-weight: 700; }
+.step { font-size: 14px; font-weight: 700; fill: #126376; }
+.cardTitle { font-size: 25px; font-weight: 700; }
+.entry { font-size: 16px; font-weight: 600; fill: #126376; }
+.action { font-size: 16px; fill: #284356; }
+.note { font-size: 17px; fill: #586c7a; }
+.branch { fill: none; stroke: #80a9b2; stroke-width: 2; stroke-linejoin: round; }
+.arrow { fill: none; stroke: #227689; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<rect x="0" y="0" width="1240" height="1110" rx="0" fill="#f2f6f8" stroke="none"/>
+<text x="48" y="62" class="brand">READ YOU  /  0.17.39</text>
+<text x="44" y="118" class="title">功能树</text>
+<text x="48" y="155" class="caption">从添加订阅到阅读和分享，每一步都标出界面入口。</text>
+<rect x="44" y="190" width="244" height="60" rx="16" fill="#133a4b" stroke="none"/>
+<text x="65" y="229" class="root">打开 Read You</text>
+<path d="M 44 220 H 22 V 758 H 44 M 22 307 H 44" class="branch"/>
+<rect x="44" y="274" width="1152" height="418" rx="23" fill="#e4eff2" stroke="none"/>
+<text x="68" y="318" class="group">主流程</text>
+<rect x="66" y="346" width="256" height="317" rx="17" fill="#ffffff" stroke="#cbdce2"/>
+<rect x="83" y="363" width="38" height="25" rx="8" fill="#e3f0f2" stroke="none"/>
+<text x="93" y="381" class="step">01</text>
+<text x="83" y="423" class="cardTitle">添加订阅</text>
+<rect x="83" y="439" width="222" height="34" rx="8" fill="#ecf5f6" stroke="none"/>
+<text x="93" y="462" class="entry">订阅页 → ＋</text>
+<circle cx="87" cy="496" r="2.5" fill="#227689"/>
+<text x="97" y="501" class="action">输入网站或订阅链接</text>
+<circle cx="87" cy="532" r="2.5" fill="#227689"/>
+<text x="97" y="537" class="action">也可导入订阅清单（OPML）</text>
+<circle cx="87" cy="568" r="2.5" fill="#227689"/>
+<text x="97" y="573" class="action">长按订阅或分组</text>
+<circle cx="87" cy="604" r="2.5" fill="#227689"/>
+<text x="97" y="609" class="action">改名、移动、清理或退订</text>
+<path d="M 326 505 H 345 m -5 -5 l 5 5 l -5 5" class="arrow"/>
+<rect x="350" y="346" width="256" height="317" rx="17" fill="#ffffff" stroke="#cbdce2"/>
+<rect x="367" y="363" width="38" height="25" rx="8" fill="#e3f0f2" stroke="none"/>
+<text x="377" y="381" class="step">02</text>
+<text x="367" y="423" class="cardTitle">找文章</text>
+<rect x="367" y="439" width="222" height="34" rx="8" fill="#ecf5f6" stroke="none"/>
+<text x="377" y="462" class="entry">订阅页 → 点分组或订阅</text>
+<circle cx="371" cy="496" r="2.5" fill="#227689"/>
+<text x="381" y="501" class="action">下拉刷新，查看新文章</text>
+<circle cx="371" cy="532" r="2.5" fill="#227689"/>
+<text x="381" y="537" class="action">筛选全部、未读或星标</text>
+<circle cx="371" cy="568" r="2.5" fill="#227689"/>
+<text x="381" y="573" class="action">搜索文章、批量标为已读</text>
+<circle cx="371" cy="604" r="2.5" fill="#227689"/>
+<text x="381" y="609" class="action">长按文章可标星或改已读状态</text>
+<path d="M 610 505 H 629 m -5 -5 l 5 5 l -5 5" class="arrow"/>
+<rect x="634" y="346" width="256" height="317" rx="17" fill="#ffffff" stroke="#cbdce2"/>
+<rect x="651" y="363" width="38" height="25" rx="8" fill="#e3f0f2" stroke="none"/>
+<text x="661" y="381" class="step">03</text>
+<text x="651" y="423" class="cardTitle">读文章</text>
+<rect x="651" y="439" width="222" height="34" rx="8" fill="#ecf5f6" stroke="none"/>
+<text x="661" y="462" class="entry">文章列表 → 点开一篇</text>
+<circle cx="655" cy="496" r="2.5" fill="#227689"/>
+<text x="665" y="501" class="action">提取全文、看原文、存图片</text>
+<circle cx="655" cy="532" r="2.5" fill="#227689"/>
+<text x="665" y="537" class="action">顶部翻译，底部摘要或洞察</text>
+<circle cx="655" cy="568" r="2.5" fill="#227689"/>
+<text x="665" y="573" class="action">长按选词 → 解释或追问</text>
+<circle cx="655" cy="604" r="2.5" fill="#227689"/>
+<text x="665" y="609" class="action">底部朗读，上拉或下拉换篇</text>
+<path d="M 894 505 H 913 m -5 -5 l 5 5 l -5 5" class="arrow"/>
+<rect x="918" y="346" width="256" height="317" rx="17" fill="#ffffff" stroke="#cbdce2"/>
+<rect x="935" y="363" width="38" height="25" rx="8" fill="#e3f0f2" stroke="none"/>
+<text x="945" y="381" class="step">04</text>
+<text x="935" y="423" class="cardTitle">分享文章</text>
+<rect x="935" y="439" width="222" height="34" rx="8" fill="#ecf5f6" stroke="none"/>
+<text x="945" y="462" class="entry">阅读页 → 顶部分享键</text>
+<circle cx="939" cy="496" r="2.5" fill="#227689"/>
+<text x="949" y="501" class="action">分享标题和链接，或分享原文</text>
+<circle cx="939" cy="532" r="2.5" fill="#227689"/>
+<text x="949" y="537" class="action">按分享设置发布到 TypeCho</text>
+<circle cx="939" cy="568" r="2.5" fill="#227689"/>
+<text x="949" y="573" class="action">长按分享键可复制 AI 摘要</text>
+<rect x="44" y="716" width="1152" height="298" rx="23" fill="#ffffff" stroke="#d5e2e7"/>
+<text x="68" y="761" class="group">设置与其他入口</text>
+<rect x="66" y="787" width="256" height="199" rx="14" fill="#f2f6f8" stroke="none"/>
+<text x="81" y="823" class="cardTitle">账号与同步</text>
+<text x="81" y="852" class="entry">设置 → 账户</text>
+<text x="81" y="885" class="action">本地 RSS、FreshRSS、Fever</text>
+<text x="81" y="917" class="action">Google Reader 兼容服务</text>
+<text x="81" y="949" class="action">切换账号、调整同步和留存</text>
+<rect x="350" y="787" width="256" height="199" rx="14" fill="#f2f6f8" stroke="none"/>
+<text x="365" y="823" class="cardTitle">阅读与分享设置</text>
+<text x="365" y="852" class="entry">设置 → 对应功能</text>
+<text x="365" y="885" class="action">大模型 → 选服务并测试</text>
+<text x="365" y="917" class="action">语音朗读 → 选本机或 Edge TTS</text>
+<text x="365" y="949" class="action">分享设置 → 选分享方式</text>
+<rect x="634" y="787" width="256" height="199" rx="14" fill="#f2f6f8" stroke="none"/>
+<text x="649" y="823" class="cardTitle">外观与应用管理</text>
+<text x="649" y="852" class="entry">设置 → 对应功能</text>
+<text x="649" y="885" class="action">颜色和样式、交互、语言</text>
+<text x="649" y="917" class="action">故障排除 → 设置备份和日志</text>
+<text x="649" y="949" class="action">提示和支持 → 检查更新</text>
+<rect x="918" y="787" width="256" height="199" rx="14" fill="#f2f6f8" stroke="none"/>
+<text x="933" y="823" class="cardTitle">桌面小组件</text>
+<text x="933" y="852" class="entry">安卓桌面 → 添加小组件</text>
+<text x="933" y="885" class="action">文章卡片或列表</text>
+<text x="933" y="917" class="action">按账号、订阅或分组显示</text>
+<text x="933" y="949" class="action">点击文章可进入阅读页</text>
+<text x="48" y="1064" class="note">已停用的入口包括 Feedly、Inoreader、Get 笔记、同步黑名单、视频样式和阅读按钮重排。</text>
+<text x="48" y="1090" class="note">“＋”仅在支持添加订阅的账户中显示。切换文章的手势可在交互设置中调整。</text>
+</svg>

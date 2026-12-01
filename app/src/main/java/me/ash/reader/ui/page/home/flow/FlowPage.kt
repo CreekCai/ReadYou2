@@ -245,9 +245,9 @@ fun FlowPage(
                 with(articleWithFeed.article) {
                     sharedContent.share(
                         context = context,
-                        title = title,
+                        title = displayTitle,
                         link = link,
-                        content = rawDescription,
+                        content = rewrittenContent ?: rawDescription,
                         typeChoEndpoint = typeChoEndpoint,
                         typeChoHomeUrl = typeChoHomeUrl,
                         typeChoUsername = typeChoUsername,
@@ -715,7 +715,7 @@ fun FlowPage(
                                 articleListTonalElevation = articleListTonalElevation.value,
                                 isSwipeEnabled = { listState.isScrollInProgress },
                                 onClick = { articleWithFeed, index ->
-                                    if (articleWithFeed.feed.isBrowser) {
+                                    if (articleWithFeed.feed.isBrowser && articleWithFeed.article.rewrittenContent == null) {
                                         viewModel.diffMapHolder.updateDiff(
                                             articleWithFeed,
                                             isUnread = false,
