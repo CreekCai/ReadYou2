@@ -1,5 +1,6 @@
 package me.ash.reader.domain.model.feed
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
@@ -20,6 +21,7 @@ data class FeedRewriteSettings(
     @PrimaryKey val feedId: String,
     val language: String,
     val accountId: String,
+    @ColumnInfo(defaultValue = "0") val enabledAt: Long,
 )
 
 data class PendingFeedRewrite(val articleId: String, val title: String, val status: Int)

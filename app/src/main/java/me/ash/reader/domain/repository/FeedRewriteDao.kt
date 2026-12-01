@@ -9,6 +9,10 @@ import me.ash.reader.domain.model.feed.FeedRewriteSettings
 import me.ash.reader.domain.model.feed.GroupRewriteSettings
 import me.ash.reader.domain.model.feed.PendingFeedRewrite
 
+private const val MATCHING_REWRITE_SETTING =
+    "SELECT 1 FROM effective_feed_rewrite_settings " +
+        "WHERE feedId = article.feedId AND enabledAt < article.date"
+
 @Dao
 interface FeedRewriteDao {
     @Query("SELECT * FROM effective_feed_rewrite_settings WHERE feedId = :feedId")
@@ -28,6 +32,9 @@ interface FeedRewriteDao {
 
     @Query("SELECT * FROM group_rewrite_settings WHERE groupId = :groupId")
     fun observeGroup(groupId: String): Flow<GroupRewriteSettings?>
+
+    @Query("SELECT * FROM group_rewrite_settings WHERE groupId = :groupId")
+    suspend fun findGroup(groupId: String): GroupRewriteSettings?
 
     @Query("SELECT EXISTS(SELECT 1 FROM feed JOIN group_rewrite_settings USING (groupId) WHERE feed.id = :feedId)")
     fun observeGroupManagesFeed(feedId: String): Flow<Boolean>
@@ -61,19 +68,19 @@ interface FeedRewriteDao {
     @Query(
         """
         SELECT EXISTS(SELECT 1 FROM article WHERE rewriteStatus <> 0
-        AND NOT EXISTS (SELECT 1 FROM effective_feed_rewrite_settings WHERE feedId = article.feedId))
+        AND NOT EXISTS ($MATCHING_REWRITE_SETTING))
         """
     )
-    fun observeOrphanedPending(): Flow<Boolean>
+    fun observeIneligiblePending(): Flow<Boolean>
 
     @Query(
         """
         UPDATE article SET rewriteStatus = 0, rewriteLanguage = NULL, rewriteAttemptAt = NULL
         WHERE rewriteStatus <> 0
-        AND NOT EXISTS (SELECT 1 FROM effective_feed_rewrite_settings WHERE feedId = article.feedId)
+        AND NOT EXISTS ($MATCHING_REWRITE_SETTING)
         """
     )
-    suspend fun releaseOrphanedPending(): Int
+    suspend fun releaseIneligiblePending(): Int
 
     @Query(
         """
@@ -90,6 +97,7 @@ interface FeedRewriteDao {
         INNER JOIN effective_feed_rewrite_settings ON effective_feed_rewrite_settings.feedId = article.feedId
         INNER JOIN feed ON feed.id = article.feedId
         WHERE article.rewriteStatus <> 0 AND effective_feed_rewrite_settings.accountId = :accountId
+        AND effective_feed_rewrite_settings.enabledAt < article.date
         AND (:rssAccountId IS NULL OR article.accountId = :rssAccountId)
         AND (:groupId IS NULL OR feed.groupId = :groupId)
         """
@@ -99,10 +107,7 @@ interface FeedRewriteDao {
     @Query(
         """
         SELECT * FROM article WHERE feedId = :feedId AND rewriteStatus <> 0
-        AND EXISTS (
-            SELECT 1 FROM effective_feed_rewrite_settings
-            WHERE feedId = :feedId AND accountId = :accountId
-        )
+        AND EXISTS ($MATCHING_REWRITE_SETTING AND accountId = :accountId)
         ORDER BY rewriteAttemptAt, date, id
         LIMIT :limit
         """
@@ -112,10 +117,7 @@ interface FeedRewriteDao {
     @Query(
         """
         SELECT * FROM article WHERE id = :articleId AND rewriteStatus <> 0
-        AND EXISTS (
-            SELECT 1 FROM effective_feed_rewrite_settings
-            WHERE feedId = article.feedId AND accountId = :accountId
-        )
+        AND EXISTS ($MATCHING_REWRITE_SETTING AND accountId = :accountId)
         """
     )
     suspend fun pendingArticle(articleId: String, accountId: String): Article?
@@ -123,10 +125,7 @@ interface FeedRewriteDao {
     @Query(
         """
         UPDATE article SET rewriteStatus = :status, rewriteAttemptAt = :now WHERE id = :articleId AND rewriteStatus <> 0
-        AND EXISTS (
-            SELECT 1 FROM effective_feed_rewrite_settings
-            WHERE feedId = article.feedId AND accountId = :accountId
-        )
+        AND EXISTS ($MATCHING_REWRITE_SETTING AND accountId = :accountId)
         """
     )
     suspend fun setPendingStatus(articleId: String, accountId: String, status: Int, now: Long = System.currentTimeMillis())
@@ -137,10 +136,7 @@ interface FeedRewriteDao {
         SET rewriteStatus = 0, rewriteLanguage = NULL, rewriteAttemptAt = NULL, rewrittenTitle = :title,
             rewrittenContent = :content
         WHERE id = :articleId AND rewriteStatus <> 0
-        AND EXISTS (
-            SELECT 1 FROM effective_feed_rewrite_settings
-            WHERE feedId = article.feedId AND accountId = :accountId
-        )
+        AND EXISTS ($MATCHING_REWRITE_SETTING AND accountId = :accountId)
         """
     )
     suspend fun complete(articleId: String, accountId: String, title: String, content: String): Int

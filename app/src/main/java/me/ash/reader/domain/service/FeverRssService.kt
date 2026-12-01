@@ -230,12 +230,11 @@ constructor(
 
                 val articlesFromBatch =
                     fetchedItems.map { item ->
+                        val publishedDate = item.created_on_time?.let { Date(it * 1000) }
+                            ?.takeUnless { it.isFuture(preDate) }
                         Article(
                             id = accountId.spacerDollar(item.id!!),
-                            date =
-                                item.created_on_time
-                                    ?.run { Date(this * 1000) }
-                                    ?.takeIf { !it.isFuture(preDate) } ?: preDate,
+                            date = publishedDate ?: preDate,
                             title = item.title.decodeHTML() ?: context.getString(R.string.empty),
                             author = item.author,
                             rawDescription = item.html ?: "",
@@ -249,7 +248,7 @@ constructor(
                             isStarred = (item.is_saved ?: 0) > 0,
                             updateAt = preDate,
                             rewriteSourceIsFull = !item.html.isNullOrBlank(),
-                        )
+                        ).also { it.hasPublishedDate = publishedDate != null }
                     }
 
                 allArticles.addAll(articlesFromBatch)

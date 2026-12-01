@@ -155,6 +155,7 @@ constructor(
         preDate: Date = Date(),
     ): Article {
         val desc = syndEntry.description?.value
+        val publishedDate = syndEntry.publishedDate?.takeUnless { it.isFuture(preDate) }
         val content =
             syndEntry.contents
                 .takeIf { it.isNotEmpty() }
@@ -185,7 +186,7 @@ constructor(
             link = syndEntry.link ?: "",
             updateAt = preDate,
             rewriteSourceIsFull = !content.isNullOrBlank(),
-        )
+        ).also { it.hasPublishedDate = publishedDate != null }
     }
 
     fun findThumbnail(syndEntry: SyndEntry): String? {

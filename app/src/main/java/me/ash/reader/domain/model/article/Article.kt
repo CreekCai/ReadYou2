@@ -62,6 +62,9 @@ data class Article(
 ) {
 
     @Ignore
+    var hasPublishedDate: Boolean = false
+
+    @Ignore
     var dateString: String? = null
 
     val displayTitle: String

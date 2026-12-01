@@ -48,8 +48,8 @@ class FeedRewriteService @Inject constructor(
             }
         }
         scope.launch {
-            dao.observeOrphanedPending().collect { hasOrphans ->
-                if (hasOrphans && dao.releaseOrphanedPending() > 0) {
+            dao.observeIneligiblePending().collect { hasIneligibleArticles ->
+                if (hasIneligibleArticles && dao.releaseIneligiblePending() > 0) {
                     WidgetUpdateWorker.enqueueOneTimeWork(workManager)
                 }
             }
@@ -73,7 +73,8 @@ class FeedRewriteService @Inject constructor(
     suspend fun enable(feedId: String, language: String) {
         database.withTransaction {
             check(!dao.groupManagesFeed(feedId))
-            dao.save(FeedRewriteSettings(feedId, validatedLanguage(language), requireAuthorizedAccount()))
+            val enabledAt = dao.find(feedId)?.enabledAt ?: System.currentTimeMillis()
+            dao.save(FeedRewriteSettings(feedId, validatedLanguage(language), requireAuthorizedAccount(), enabledAt))
         }
         schedule(feedId)
     }
@@ -90,7 +91,10 @@ class FeedRewriteService @Inject constructor(
 
     suspend fun enableGroup(groupId: String, language: String) {
         val accountId = requireAuthorizedAccount()
-        dao.saveGroup(GroupRewriteSettings(groupId, validatedLanguage(language), accountId))
+        database.withTransaction {
+            val enabledAt = dao.findGroup(groupId)?.enabledAt ?: System.currentTimeMillis()
+            dao.saveGroup(GroupRewriteSettings(groupId, validatedLanguage(language), accountId, enabledAt))
+        }
         dao.pendingFeeds(accountId, groupId = groupId).forEach(::schedule)
     }
 
@@ -138,13 +142,7 @@ class FeedRewriteService @Inject constructor(
             } else articles
             val settings = fresh.map { it.feedId }.distinct().chunked(500)
                 .flatMap { dao.findAll(it) }.associateBy { it.feedId }
-            val staged = fresh.map { article ->
-                val rewrite = settings[article.feedId]
-                if (rewrite == null) article else article.copy(
-                    rewriteStatus = FeedRewriteStatus.QUEUED,
-                    rewriteLanguage = rewrite.language,
-                )
-            }
+            val staged = fresh.map { article -> article.stageForRewrite(settings[article.feedId]) }
             staged.zip(articleDao.insertNewList(staged)).mapNotNull { (article, rowId) ->
                 article.takeIf { rowId != -1L }
             }
@@ -171,7 +169,8 @@ class FeedRewriteService @Inject constructor(
                         retryNeeded = true
                         continue
                     }
-                    if (!isAuthorized(settings) || dao.find(feedId)?.accountId != settings.accountId) break
+                    if (!isAuthorized(settings)) break
+                    if (dao.pendingArticle(article.id, settings.accountId) == null) continue
                     val language = checkNotNull(article.rewriteLanguage)
                     val result = chatGpt.rewrite(article.title, source.text, language, settings.accountId)
                     if (!isAuthorized(settings)) break
@@ -229,6 +228,11 @@ class FeedRewriteService @Inject constructor(
 internal data class FeedRewriteSource(val text: String, val fromRss: Boolean = false) {
     fun markFallback(content: String): String =
         if (fromRss) "链接正文获取失败\n\n$content" else content
+}
+
+internal fun Article.stageForRewrite(settings: FeedRewriteSettings?): Article {
+    if (settings == null || !hasPublishedDate || date.time <= settings.enabledAt) return this
+    return copy(rewriteStatus = FeedRewriteStatus.QUEUED, rewriteLanguage = settings.language)
 }
 
 internal suspend fun readRewriteSource(

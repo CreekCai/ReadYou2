@@ -11,6 +11,7 @@ import me.ash.reader.domain.model.article.Article
 import me.ash.reader.domain.model.article.ArticleAiContent
 import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.model.feed.EFFECTIVE_REWRITES_QUERY
+import me.ash.reader.domain.model.feed.EFFECTIVE_REWRITES_QUERY_V15
 import me.ash.reader.domain.model.feed.EffectiveFeedRewriteSettings
 import me.ash.reader.domain.model.feed.FeedRewriteSettings
 import me.ash.reader.domain.model.feed.GroupRewriteSettings
@@ -37,7 +38,7 @@ import java.util.*
         GroupRewriteSettings::class,
     ],
     views = [EffectiveFeedRewriteSettings::class],
-    version = 15,
+    version = 16,
     autoMigrations = [
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 5, to = 7),
@@ -103,7 +104,25 @@ val allMigrations = arrayOf(
     *Array(5) { RetireKnowledgeMigration(8 + it) },
     FeedRewriteMigration,
     GroupRewriteMigration,
+    RewritePublicationDateMigration,
 )
+
+object RewritePublicationDateMigration : Migration(15, 16) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        val upgradedAt = System.currentTimeMillis()
+        database.execSQL("DROP VIEW `effective_feed_rewrite_settings`")
+        for (table in listOf("feed_rewrite_settings", "group_rewrite_settings")) {
+            database.execSQL("ALTER TABLE $table ADD COLUMN enabledAt INTEGER NOT NULL DEFAULT 0")
+            database.execSQL("UPDATE $table SET enabledAt = ?", arrayOf(upgradedAt))
+        }
+        database.execSQL("CREATE VIEW `effective_feed_rewrite_settings` AS $EFFECTIVE_REWRITES_QUERY")
+        // Earlier versions did not record when automatic rewriting was enabled.
+        database.execSQL(
+            "UPDATE article SET rewriteStatus = 0, rewriteLanguage = NULL, rewriteAttemptAt = NULL " +
+                "WHERE rewriteStatus <> 0"
+        )
+    }
+}
 
 object GroupRewriteMigration : Migration(14, 15) {
     override fun migrate(database: SupportSQLiteDatabase) {
@@ -115,7 +134,7 @@ object GroupRewriteMigration : Migration(14, 15) {
             )
             """.trimIndent()
         )
-        database.execSQL("CREATE VIEW `effective_feed_rewrite_settings` AS $EFFECTIVE_REWRITES_QUERY")
+        database.execSQL("CREATE VIEW `effective_feed_rewrite_settings` AS $EFFECTIVE_REWRITES_QUERY_V15")
     }
 }
 

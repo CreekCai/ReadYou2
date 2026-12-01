@@ -706,12 +706,11 @@ constructor(
                             val articleId = it.id!!.shortId
                             val suppliedBody = it.content?.content
                             val suppliedText = suppliedBody ?: it.summary?.content
+                            val publishedDate = it.published?.let { seconds -> Date(seconds * 1000) }
+                                ?.takeUnless { date -> date.isFuture(currentDate) }
                             Article(
                                 id = accountId.spacerDollar(articleId),
-                                date =
-                                    it.published
-                                        ?.run { Date(this * 1000) }
-                                        ?.takeIf { !it.isFuture(currentDate) } ?: currentDate,
+                                date = publishedDate ?: currentDate,
                                 title = it.title.decodeHTML() ?: context.getString(R.string.empty),
                                 author = it.author,
                                 rawDescription = suppliedText.orEmpty(),
@@ -733,7 +732,7 @@ constructor(
                                         ?: currentDate,
                                 rewriteSourceIsFull = !suppliedBody.isNullOrBlank(),
                                 rewriteLinkIsArticle = !findOriginalArticleUrl(it).isNullOrBlank(),
-                            )
+                            ).also { article -> article.hasPublishedDate = publishedDate != null }
                         },
                     )
                 }

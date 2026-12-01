@@ -8,7 +8,10 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import me.ash.reader.domain.model.article.Article
+import me.ash.reader.domain.model.feed.FeedRewriteSettings
+import me.ash.reader.domain.model.feed.FeedRewriteStatus
 import me.ash.reader.domain.service.readRewriteSource
+import me.ash.reader.domain.service.stageForRewrite
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -19,6 +22,21 @@ import org.junit.Test
 import org.mockito.kotlin.mock
 
 class FeedRewriteSourceTest {
+    @Test
+    fun onlyAConfirmedPublicationAfterEnableTimeEntersTheQueue() {
+        val settings = FeedRewriteSettings("feed", "Chinese", "account", enabledAt = 1000)
+        fun synced(date: Long, published: Boolean = true) = article("https://example.com/article")
+            .copy(date = Date(date)).also { it.hasPublishedDate = published }
+
+        assertEquals(0, synced(999).stageForRewrite(settings).rewriteStatus)
+        assertEquals(0, synced(1000).stageForRewrite(settings).rewriteStatus)
+        assertEquals(0, synced(1001, published = false).stageForRewrite(settings).rewriteStatus)
+        assertEquals(0, synced(1001).stageForRewrite(null).rewriteStatus)
+        val eligible = synced(1001).stageForRewrite(settings)
+        assertEquals(FeedRewriteStatus.QUEUED, eligible.rewriteStatus)
+        assertEquals("Chinese", eligible.rewriteLanguage)
+    }
+
     @Test
     fun fetchesPublisherThroughGoogleAlertHttpAndHtmlRedirectsEvenWithRssBody() = runBlocking {
         val publisherText = "The publisher measured an increase in local rail passengers over the past year. "
