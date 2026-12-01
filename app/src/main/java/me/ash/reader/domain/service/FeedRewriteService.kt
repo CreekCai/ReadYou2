@@ -165,20 +165,20 @@ class FeedRewriteService @Inject constructor(
                 if (!isAuthorized(settings)) break
                 val article = dao.pendingArticle(candidate.id, settings.accountId) ?: continue
                 try {
-                    val text = readSource(article)
-                    if (text == null) {
+                    val source = readRewriteSource(article, rssHelper::parseFullContent)
+                    if (source == null) {
                         dao.setPendingStatus(article.id, settings.accountId, FeedRewriteStatus.WAITING_FOR_SOURCE)
                         retryNeeded = true
                         continue
                     }
                     if (!isAuthorized(settings) || dao.find(feedId)?.accountId != settings.accountId) break
                     val language = checkNotNull(article.rewriteLanguage)
-                    val result = chatGpt.rewrite(article.title, text, language, settings.accountId)
+                    val result = chatGpt.rewrite(article.title, source.text, language, settings.accountId)
                     if (!isAuthorized(settings)) break
                     val title = result.title.trim()
                     val content = result.content.trim()
                     check(title.isNotBlank() && content.isNotBlank())
-                    if (dao.complete(article.id, settings.accountId, title, content) != 0) {
+                    if (dao.complete(article.id, settings.accountId, title, source.markFallback(content)) != 0) {
                         articleDao.queryById(article.id)?.article?.takeIf { it.isUnread }
                             ?.let(readyToNotify::add)
                     }
@@ -212,23 +212,6 @@ class FeedRewriteService @Inject constructor(
 
     private fun schedule(feedId: String) = FeedRewriteWorker.enqueue(workManager, feedId)
 
-    private suspend fun readSource(article: Article): String? {
-        if (article.rewriteSourceIsFull) {
-            plainText(article.rawDescription, article.link)?.let { return it }
-        }
-        if (!article.rewriteLinkIsArticle || article.link.isBlank()) return null
-        return try {
-            plainText(rssHelper.parseFullContent(article.link, article.title), article.link)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun plainText(html: String, baseUrl: String): String? =
-        runCatching { articleText(html, baseUrl) }.getOrNull()
-
     private val ChatGptFailure.rewriteStatus: Int
         get() = when (this) {
             ChatGptFailure.Authentication -> FeedRewriteStatus.AUTHENTICATION_REQUIRED
@@ -241,4 +224,27 @@ class FeedRewriteService @Inject constructor(
     private companion object {
         const val ITEMS_PER_RUN = 20
     }
+}
+
+internal data class FeedRewriteSource(val text: String, val fromRss: Boolean = false) {
+    fun markFallback(content: String): String =
+        if (fromRss) "链接正文获取失败\n\n$content" else content
+}
+
+internal suspend fun readRewriteSource(
+    article: Article,
+    fetchPage: suspend (String, String) -> String,
+): FeedRewriteSource? {
+    if (article.rewriteLinkIsArticle && article.link.isNotBlank()) {
+        try {
+            return FeedRewriteSource(articleText(fetchPage(article.link, article.title)))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Fall back to the text supplied by the feed.
+        }
+    }
+    return runCatching {
+        FeedRewriteSource(articleText(article.rawDescription, article.link), fromRss = true)
+    }.getOrNull()
 }

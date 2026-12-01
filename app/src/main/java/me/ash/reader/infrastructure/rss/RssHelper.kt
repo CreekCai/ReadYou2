@@ -25,12 +25,15 @@ import me.ash.reader.ui.ext.decodeHTML
 import me.ash.reader.ui.ext.extractDomain
 import me.ash.reader.ui.ext.isFuture
 import me.ash.reader.ui.ext.spacerDollar
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.executeAsync
-import okhttp3.internal.commonIsSuccessful
 import okio.IOException
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 
 val enclosureRegex = """<enclosure\s+url="([^"]+)"\s+type=".*"\s*/>""".toRegex()
 val imgRegex = """img.*?src=(["'])((?!data).*?)\1""".toRegex(RegexOption.DOT_MATCHES_ALL)
@@ -69,52 +72,48 @@ constructor(
     @Throws(Exception::class)
     suspend fun parseFullContent(link: String, title: String): String {
         return withContext(ioDispatcher) {
-            val response = response(okHttpClient, link)
-            if (response.commonIsSuccessful) {
-                val responseBody = response.body
-                val charset = responseBody.contentType()?.charset()
-                val content =
-                    responseBody.source().use {
-                        if (charset != null) {
-                            return@use it.readString(charset)
-                        }
-
-                        val peekContent = it.peek().readString(Charsets.UTF_8)
-
-                        val charsetFromMeta =
-                            runCatching {
-                                    val element =
-                                        Jsoup.parse(peekContent, link)
-                                            .selectFirst("meta[http-equiv=content-type]")
-                                    return@runCatching if (element == null) Charsets.UTF_8
-                                    else {
-                                        element
-                                            .attr("content")
-                                            .substringAfter("charset=")
-                                            .removeSurrounding("\"")
-                                            .lowercase()
-                                            .let { Charset.forName(it) }
-                                    }
-                                }
-                                .getOrDefault(Charsets.UTF_8)
-
-                        if (charsetFromMeta == Charsets.UTF_8) {
-                            peekContent
-                        } else {
-                            it.readString(charsetFromMeta)
-                        }
+            var url = link.toHttpUrlOrNull() ?: throw IOException("Invalid article link")
+            val visited = mutableSetOf<HttpUrl>()
+            repeat(6) {
+                if (!visited.add(url)) throw IOException("Article redirect loop")
+                url.googleRedirectTarget()?.let {
+                    url = it
+                    return@repeat
+                }
+                val (pageUrl, html) = response(okHttpClient, url.toString()).use { page ->
+                    if (!page.isSuccessful) throw IOException("Article request failed: ${page.code}")
+                    page.request.url to page.readArticleHtml()
+                }
+                val document = Jsoup.parse(html, pageUrl.toString())
+                val target = pageUrl.googleRedirectTarget() ?: pageUrl.refreshTarget(document)
+                if (target != null) {
+                    url = target
+                    return@repeat
+                }
+                document.select("a[href]").forEach { anchor ->
+                    if (!anchor.attr("href").startsWith("#")) {
+                        anchor.absUrl("href").toHttpUrlOrNull()?.let { anchor.attr("href", it.toString()) }
                     }
-
-                val articleContent = Readability.parseToElement(content, link)
-                articleContent?.let {
-                    val h1Element = articleContent.selectFirst("h1")
-                    if (h1Element != null && h1Element.hasText() && h1Element.text() == title) {
-                        h1Element.remove()
-                    }
-                    articleContent.toString()
-                } ?: throw IOException("articleContent is null")
-            } else throw IOException(response.message)
+                }
+                val article = Readability.parseToElement(document.outerHtml(), pageUrl.toString())
+                    ?: throw IOException("Article body not found")
+                article.selectFirst("h1")?.takeIf { it.text() == title }?.remove()
+                if (!article.hasText()) throw IOException("Article body is empty")
+                return@withContext article.toString()
+            }
+            throw IOException("Too many article redirects")
         }
+    }
+
+    private fun Response.readArticleHtml(): String = body.source().use { source ->
+        body.contentType()?.charset()?.let { return@use source.readString(it) }
+        val utf8 = source.peek().readString(Charsets.UTF_8)
+        val charset = runCatching {
+            val meta = Jsoup.parse(utf8).selectFirst("meta[http-equiv=content-type]")
+            meta?.attr("content")?.substringAfter("charset=")?.removeSurrounding("\"")
+                ?.let(Charset::forName)
+        }.getOrNull()
+        if (charset == null || charset == Charsets.UTF_8) utf8 else source.readString(charset)
     }
 
     suspend fun queryRssXml(
@@ -250,6 +249,22 @@ constructor(
         feedDao.update(feed.copy(icon = iconLink))
     }
 
-    private suspend fun response(client: OkHttpClient, url: String): okhttp3.Response =
+    private suspend fun response(client: OkHttpClient, url: String): Response =
         client.newCall(Request.Builder().url(url).build()).executeAsync()
+}
+
+private fun HttpUrl.googleRedirectTarget(): HttpUrl? {
+    if ((host != "google.com" && host != "www.google.com") || encodedPath != "/url") return null
+    return sequenceOf(queryParameter("url"), queryParameter("q"))
+        .mapNotNull { it?.toHttpUrlOrNull() }
+        .firstOrNull() ?: throw IOException("Google redirect has no valid article link")
+}
+
+private val refreshUrl = Regex(""";\s*url\s*=\s*(.+)""", RegexOption.IGNORE_CASE)
+
+private fun HttpUrl.refreshTarget(document: Document): HttpUrl? {
+    val refresh = document.selectFirst("meta[http-equiv=refresh]") ?: return null
+    val target = refreshUrl.find(refresh.attr("content"))?.groupValues?.get(1) ?: return null
+    return resolve(target.trim().trim('"', '\''))
+        ?: throw IOException("Invalid article refresh target")
 }
