@@ -43,4 +43,8 @@
 # https://youtrack.jetbrains.com/issue/KTOR-5528
 -dontwarn org.slf4j.impl.StaticLoggerBinder
 
+# Jackson skips JavaBeans annotation support when it is unavailable on Android.
+-dontwarn java.beans.ConstructorProperties
+-dontwarn java.beans.Transient
+
 -keep class me.ash.reader.R$font { *; }
