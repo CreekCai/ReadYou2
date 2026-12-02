@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +61,7 @@ fun Content(
     onImageClick: ((imgUrl: String, altText: String) -> Unit)? = null,
     summarizationState: SummarizationState = SummarizationState.Idle,
     isSummaryVisible: Boolean = true,
+    onTranslationShown: (() -> Unit)? = null,
     showOriginalLink: Boolean = false,
     showingOriginalDescription: Boolean = false,
     onToggleOriginalDescription: () -> Unit = {},
@@ -99,13 +102,19 @@ fun Content(
 
     val summaryCard =
         @Composable {
+            val (summary, timing) = when (summarizationState) {
+                is SummarizationState.Streaming -> summarizationState.summary to summarizationState.timing
+                is SummarizationState.Success -> summarizationState.summary to summarizationState.timing
+                else -> null to null
+            }
             AiContentCard(
                 modifier = Modifier.then(maxWidthModifier),
                 title = stringResource(R.string.ai_summary),
                 visible = isSummaryVisible && summarizationState !is SummarizationState.Idle,
                 loading = summarizationState is SummarizationState.Loading,
-                content = (summarizationState as? SummarizationState.Success)?.summary,
+                content = summary,
                 error = (summarizationState as? SummarizationState.Error)?.message,
+                onContentLayout = { if (isSummaryVisible) timing?.firstParagraphShown() },
             )
         }
 
@@ -140,6 +149,7 @@ fun Content(
                                 documentKey = link.orEmpty() + title,
                                 refererDomain = link.extractDomain(),
                                 onImageClick = onImageClick,
+                                onContentReadyToDraw = onTranslationShown,
                             )
                             Spacer(modifier = Modifier.height(128.dp))
                             Spacer(
@@ -151,6 +161,9 @@ fun Content(
             }
 
             ReadingRendererPreference.NativeComponent -> {
+                if (onTranslationShown != null) {
+                    LaunchedEffect(Unit) { withFrameNanos { onTranslationShown() } }
+                }
                 SelectionContainer {
                     LazyColumn(
                         modifier = modifier.fillMaxSize().drawVerticalScrollIndicator(listState),
@@ -198,6 +211,7 @@ private fun AiContentCard(
     loading: Boolean,
     content: String?,
     error: String?,
+    onContentLayout: () -> Unit,
 ) {
     AnimatedVisibility(visible = visible) {
         Surface(
@@ -229,6 +243,7 @@ private fun AiContentCard(
                         text = content,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onTextLayout = { onContentLayout() },
                     )
                 }
             }

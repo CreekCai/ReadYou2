@@ -13,7 +13,7 @@ internal fun safeReadingHtml(content: String): String {
     document.allElements.forEach { element ->
         element.attributes().asList().forEach { attribute ->
             val key = attribute.key.lowercase()
-            val value = attribute.value.trim().lowercase().replace(urlWhitespace, "")
+            val value = attribute.value.orEmpty().trim().lowercase().replace(urlWhitespace, "")
             val isActiveUrl =
                 (key == "href" || key == "src" || key == "xlink:href") &&
                     (value.startsWith("javascript:") || value.startsWith("vbscript:") ||

@@ -43,8 +43,8 @@ android {
         applicationId = "me.ash.reader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 99
-        versionName = "0.17.44"
+        versionCode = 100
+        versionName = "0.17.45"
 
         buildConfigField(
             "String",

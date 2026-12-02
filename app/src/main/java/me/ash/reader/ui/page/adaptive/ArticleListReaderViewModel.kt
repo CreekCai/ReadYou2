@@ -1,6 +1,8 @@
 package me.ash.reader.ui.page.adaptive
 
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +49,7 @@ import me.ash.reader.domain.service.ChatGptService
 import me.ash.reader.domain.service.ChatGptSessionState
 import me.ash.reader.domain.service.GoogleReaderRssService
 import me.ash.reader.domain.service.LocalRssService
+import me.ash.reader.domain.service.ReadingTextUpdate
 import me.ash.reader.domain.service.RssService
 import me.ash.reader.domain.service.SyncWorker
 import me.ash.reader.infrastructure.android.AndroidImageDownloader
@@ -92,10 +96,11 @@ constructor(
     private var contentJob: Job? = null
 
     fun summarizeArticle(onSignIn: () -> Unit) {
+        val clickedAt = SystemClock.elapsedRealtime()
         if (articleLoadJob?.isActive == true) return
         when (_summarizationState.value) {
             SummarizationState.Loading -> return
-            is SummarizationState.Success -> {
+            is SummarizationState.Streaming, is SummarizationState.Success -> {
                 _isSummaryVisible.update { !it }
                 return
             }
@@ -106,7 +111,11 @@ constructor(
         val articleId = snapshot.articleId ?: return
         if (!checkAiAccess(onSignIn)) return
 
-        val currentText = snapshot.content.articleText()
+        val currentText = snapshot.content.let { content ->
+            if (content is ReaderState.TranslatedContent && content.inProgress) {
+                content.source.articleText()
+            } else content.articleText()
+        }
         _isSummaryVisible.value = true
         if (currentText == null) {
             _summarizationState.value =
@@ -114,20 +123,29 @@ constructor(
             return
         }
 
+        val timing = ReadingStreamTiming("summary", clickedAt)
         _summarizationState.value = SummarizationState.Loading
         summaryJob = viewModelScope.launch {
             try {
-                val summary = chatGptService.summarize(currentText)
-                articleAiContentDao.upsert(
-                    ArticleAiContent(
-                        articleId = articleId,
-                        type = ArticleAiContent.Type.SUMMARY,
-                        status = ArticleAiContent.Status.SUCCESS,
-                        content = summary,
-                    )
-                )
-                if (_readerState.value.articleId == articleId) {
-                    _summarizationState.value = SummarizationState.Success(summary)
+                chatGptService.summarize(currentText).collect { update ->
+                    currentCoroutineContext().ensureActive()
+                    if (_readerState.value.articleId != articleId) return@collect
+                    when (update) {
+                        is ReadingTextUpdate.Paragraphs ->
+                            _summarizationState.value = SummarizationState.Streaming(update.text, timing)
+                        is ReadingTextUpdate.Complete -> {
+                            timing.complete()
+                            _summarizationState.value = SummarizationState.Success(update.text, timing)
+                            articleAiContentDao.upsert(
+                                ArticleAiContent(
+                                    articleId = articleId,
+                                    type = ArticleAiContent.Type.SUMMARY,
+                                    status = ArticleAiContent.Status.SUCCESS,
+                                    content = update.text,
+                                )
+                            )
+                        }
+                    }
                 }
             } catch (error: CancellationException) {
                 if (currentCoroutineContext().isActive && _readerState.value.articleId == articleId) {
@@ -136,7 +154,7 @@ constructor(
                 }
                 throw error
             } catch (error: Exception) {
-                if (_readerState.value.articleId == articleId) {
+                if (currentCoroutineContext().isActive && _readerState.value.articleId == articleId) {
                     _summarizationState.value = SummarizationState.Error(
                         (error as? ChatGptException)?.message
                             ?: strings.getString(R.string.reader_summary_failed)
@@ -147,31 +165,47 @@ constructor(
     }
 
     fun translateArticle(onSignIn: () -> Unit, onError: (String) -> Unit) {
+        val clickedAt = SystemClock.elapsedRealtime()
         if (articleLoadJob?.isActive == true) return
         val snapshot = _readerState.value
         val articleId = snapshot.articleId ?: return
+        val previousTranslation = snapshot.content as? ReaderState.TranslatedContent
+        if (previousTranslation?.inProgress == true) {
+            contentJob?.cancel()
+            _readerState.update { it.copy(content = previousTranslation.source) }
+            return
+        }
         if (!checkAiAccess(onSignIn) || snapshot.content is ReaderState.Loading) return
 
-        val originalContent =
-            (snapshot.content as? ReaderState.TranslatedContent)?.source ?: snapshot.content
+        val originalContent = previousTranslation?.source ?: snapshot.content
         val currentText = originalContent.articleText()
         if (currentText == null) {
             onError(strings.getString(R.string.reader_no_article_content))
             return
         }
 
-        _readerState.update { it.copy(content = ReaderState.Loading) }
+        val timing = ReadingStreamTiming("translation", clickedAt)
+        _readerState.update {
+            it.copy(content = ReaderState.TranslatedContent("", originalContent, timing, inProgress = true))
+        }
         contentJob = viewModelScope.launch {
             try {
-                val translation = chatGptService.translate(currentText)
-                if (_readerState.value.articleId == articleId) {
-                    _readerState.update {
-                        it.copy(
-                            content = ReaderState.TranslatedContent(
-                                plainTextReadingHtml(translation),
-                                originalContent,
-                            )
+                chatGptService.translate(currentText).collect { update ->
+                    currentCoroutineContext().ensureActive()
+                    if (_readerState.value.articleId != articleId) return@collect
+                    val translated = when (update) {
+                        is ReadingTextUpdate.Paragraphs -> ReaderState.TranslatedContent(
+                            plainTextReadingHtml(update.text), originalContent, timing, inProgress = true,
                         )
+                        is ReadingTextUpdate.Complete -> {
+                            timing.complete()
+                            ReaderState.TranslatedContent(
+                                plainTextReadingHtml(update.text), originalContent, timing,
+                            )
+                        }
+                    }
+                    _readerState.update {
+                        it.copy(content = translated)
                     }
                 }
             } catch (error: CancellationException) {
@@ -180,7 +214,7 @@ constructor(
                 }
                 throw error
             } catch (error: Exception) {
-                if (_readerState.value.articleId == articleId) {
+                if (currentCoroutineContext().isActive && _readerState.value.articleId == articleId) {
                     _readerState.update { it.copy(content = snapshot.content) }
                     onError(
                         (error as? ChatGptException)?.message
@@ -577,8 +611,28 @@ constructor(
 sealed class SummarizationState {
     object Idle : SummarizationState()
     object Loading : SummarizationState()
-    data class Success(val summary: String) : SummarizationState()
+    data class Streaming(val summary: String, val timing: ReadingStreamTiming) : SummarizationState()
+    data class Success(val summary: String, val timing: ReadingStreamTiming? = null) : SummarizationState()
     data class Error(val message: String) : SummarizationState()
+}
+
+class ReadingStreamTiming internal constructor(
+    private val task: String,
+    private val clickedAt: Long,
+) {
+    private var firstParagraphRecorded = false
+
+    fun firstParagraphShown() {
+        if (firstParagraphRecorded) return
+        firstParagraphRecorded = true
+        val elapsedMs = SystemClock.elapsedRealtime() - clickedAt
+        Log.i("ReadYouAiReading", "$task first_paragraph_ms=$elapsedMs")
+    }
+
+    internal fun complete() {
+        val elapsedMs = SystemClock.elapsedRealtime() - clickedAt
+        Log.i("ReadYouAiReading", "$task complete_ms=$elapsedMs")
+    }
 }
 
 private fun Article.descriptionForReading(): ReaderState.Description =
@@ -627,7 +681,12 @@ data class ReaderState(
 
     data class FullContent(val content: String) : ContentState
 
-    data class TranslatedContent(val content: String, val source: ContentState) : ContentState
+    data class TranslatedContent(
+        val content: String,
+        val source: ContentState,
+        val timing: ReadingStreamTiming,
+        val inProgress: Boolean = false,
+    ) : ContentState
 
     data class Description(val content: String) : ContentState
 

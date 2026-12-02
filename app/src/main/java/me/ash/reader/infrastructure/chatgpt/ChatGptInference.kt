@@ -32,6 +32,7 @@ internal class ChatGptInference(private val http: OkHttpClient) {
 
     suspend fun complete(
         token: String, instructions: String, input: String, choice: ChatGptModelChoice,
+        onDelta: ((String) -> Unit)? = null,
     ): String {
         val models = listModels(token)
         val model = if (choice.slug == null) {
@@ -74,7 +75,11 @@ internal class ChatGptInference(private val http: OkHttpClient) {
                     private var failure: ChatGptException? = null
 
                     override fun onNext(event: ResponseStreamEvent) {
-                        event.outputTextDelta().ifPresent { output.append(it.delta()) }
+                        event.outputTextDelta().ifPresent {
+                            val delta = it.delta()
+                            output.append(delta)
+                            onDelta?.invoke(delta)
+                        }
                         if (event.isCompleted()) completed = true
                         if (event.isFailed()) {
                             failure = serviceFailure(0, event.asFailed().response().error().orElse(null)?.code()?.asString())

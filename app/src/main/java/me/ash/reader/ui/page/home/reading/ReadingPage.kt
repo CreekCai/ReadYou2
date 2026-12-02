@@ -128,6 +128,7 @@ fun ReadingPage(
                     // Content
                     AnimatedContent(
                         targetState = readerState,
+                        contentKey = { it.articleId to it.content::class },
                         transitionSpec = {
                             val direction =
                                 when {
@@ -177,11 +178,12 @@ fun ReadingPage(
                         },
                         label = "",
                     ) {
-                        remember { it }
-                            .run {
+                        it.run {
+                                val contentKey = articleId to content::class
+                                val translation = content as? ReaderState.TranslatedContent
                                 val state =
                                     rememberPullToLoadState(
-                                        key = content,
+                                        key = contentKey,
                                         onLoadNext =
                                             if (isNextArticleAvailable) {
                                                 {
@@ -200,7 +202,7 @@ fun ReadingPage(
 
                                 val listState =
                                     rememberSaveable(
-                                        inputs = arrayOf(content),
+                                        inputs = arrayOf(contentKey),
                                         saver = LazyListState.Saver,
                                     ) {
                                         LazyListState()
@@ -265,7 +267,8 @@ fun ReadingPage(
                                             author = author,
                                             link = link,
                                             publishedDate = publishedDate,
-                                            isLoading = content is ReaderState.Loading,
+                                            isLoading = content is ReaderState.Loading ||
+                                                (translation?.inProgress == true && translation.content.isEmpty()),
                                             scrollState = scrollState,
                                             listState = listState,
                                             onImageClick = { imgUrl, altText ->
@@ -275,6 +278,16 @@ fun ReadingPage(
                                             summarizationState = summarizationState,
                                             isSummaryVisible =
                                                 articleId == readerState.articleId && isSummaryVisible,
+                                            onTranslationShown = translation?.takeIf { it.content.isNotEmpty() }?.let {
+                                                {
+                                                    val current = viewModel.readerStateStateFlow.value
+                                                    if (current.articleId == articleId &&
+                                                        (current.content as? ReaderState.TranslatedContent)?.timing === it.timing
+                                                    ) {
+                                                        it.timing.firstParagraphShown()
+                                                    }
+                                                }
+                                            },
                                             showOriginalLink = articleId == readerState.articleId &&
                                                 readingUiState.articleWithFeed?.article?.rewrittenContent != null,
                                             showingOriginalDescription = showingOriginalDescription,
@@ -299,7 +312,9 @@ fun ReadingPage(
                             val source = (content as? ReaderState.TranslatedContent)?.source ?: content
                             source is ReaderState.FullContent || source is ReaderState.Error
                         },
-                        isSummarized = isSummaryVisible && summarizationState is SummarizationState.Success,
+                        isSummarized = isSummaryVisible &&
+                            (summarizationState is SummarizationState.Streaming ||
+                                summarizationState is SummarizationState.Success),
                         onStarred = { viewModel.updateStarredStatus(it) },
                         onFullContent = {
                             if (it) viewModel.renderFullContent()

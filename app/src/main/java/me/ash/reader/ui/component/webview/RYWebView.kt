@@ -1,12 +1,14 @@
 package me.ash.reader.ui.component.webview
 
 import android.util.Log
+import android.webkit.WebView
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -42,6 +44,7 @@ fun RYWebView(
     documentKey: String = "",
     refererDomain: String? = null,
     onImageClick: ((imgUrl: String, altText: String) -> Unit)? = null,
+    onContentReadyToDraw: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val maxWidth = LocalConfiguration.current.screenWidthDp.dp.value
@@ -70,6 +73,7 @@ fun RYWebView(
     val codeBgColor: Int =
         MaterialTheme.colorScheme.surfaceColorAtElevation((tonalElevation.value + 6).dp).toArgb()
     val boldCharacters = LocalReadingBoldCharacters.current
+    val onContentReady by rememberUpdatedState(onContentReadyToDraw)
 
     val webView by
         remember(backgroundColor) {
@@ -83,6 +87,13 @@ fun RYWebView(
                             refererDomain = refererDomain,
                             onOpenLink = { url ->
                                 context.openURL(url, openLink, openLinkSpecificBrowser)
+                            },
+                            onPageReady = { view ->
+                                onContentReady?.let { onReady ->
+                                    view.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+                                        override fun onComplete(requestId: Long) = onReady()
+                                    })
+                                }
                             },
                         ),
                     onImageClick = onImageClick,

@@ -6,6 +6,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReadingHtmlSafetyTest {
+    @Test fun `reader accepts valueless attributes and still strips unsafe attributes`() {
+        val html = safeReadingHtml(
+            """<details open title="Reading notes"><summary onclick>Local article</summary>
+                <p id="notes"><a href="#notes" class="">Read the notes</a></p></details>"""
+        )
+        val doc = Jsoup.parseBodyFragment(html)
+        val details = requireNotNull(doc.selectFirst("details"))
+        val summary = requireNotNull(details.selectFirst("summary"))
+        val link = requireNotNull(details.selectFirst("a"))
+
+        assertTrue(details.hasAttr("open"))
+        assertEquals("Reading notes", details.attr("title"))
+        assertEquals("Local article", summary.text())
+        assertFalse(summary.hasAttr("onclick"))
+        assertEquals("#notes", link.attr("href"))
+        assertTrue(link.hasAttr("class"))
+        assertEquals("", link.attr("class"))
+    }
+
     @Test fun `reader strips active content while preserving text and images`() {
         val html = safeReadingHtml("""<p onclick="noop()">safe <b>term</b><img src="https://example.com/image" onerror="noop()"></p><script>noop()</script><iframe srcdoc="example"></iframe><a href="java&#x09;script:noop()">link</a>""")
         val doc = Jsoup.parse(html)
