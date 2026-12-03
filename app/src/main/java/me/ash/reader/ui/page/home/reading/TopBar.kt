@@ -74,6 +74,7 @@ fun TopBar(
     onNavButtonClick: (NavigationAction) -> Unit = {},
     onTranslate: () -> Unit,
     readerState: ReaderState,
+    readingModes: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -111,7 +112,7 @@ fun TopBar(
                 exit = shrinkVertically(shrinkTowards = Alignment.Bottom, animationSpec = sizeSpec),
             ) {
                 TopAppBar(
-                    title = {},
+                    title = readingModes,
                     modifier =
                         if (onClick == null) Modifier
                         else

@@ -12,6 +12,7 @@
     <string name="chatgpt_sign_out">退出登录</string>
     <string name="chatgpt_revoke_unconfirmed">已在此设备退出。如需撤销授权，请前往 ChatGPT 账户设置。</string>
     <string name="chatgpt_translation_language">整篇翻译的目标语言</string>
+    <string name="chatgpt_translation_preview">逐步显示译文（试用）</string>
     <string name="chatgpt_translation_language_hint">填写语言名称，例如简体中文、英语或法语。</string>
     <string name="chatgpt_welcome_done">知道了</string>
     <string name="chatgpt_sign_in_failed">ChatGPT 登录或授权未完成，请重试。</string>

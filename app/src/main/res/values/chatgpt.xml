@@ -12,6 +12,7 @@
     <string name="chatgpt_sign_out">Sign out</string>
     <string name="chatgpt_revoke_unconfirmed">Signed out on this device. To revoke access in ChatGPT, use your account settings.</string>
     <string name="chatgpt_translation_language">Translation language</string>
+    <string name="chatgpt_translation_preview">Live translation preview (trial)</string>
     <string name="chatgpt_translation_language_hint">Enter a language name, such as English or Simplified Chinese.</string>
     <string name="chatgpt_welcome_done">Got it</string>
     <string name="chatgpt_sign_in_failed">ChatGPT sign-in or authorization did not complete. Please try again.</string>

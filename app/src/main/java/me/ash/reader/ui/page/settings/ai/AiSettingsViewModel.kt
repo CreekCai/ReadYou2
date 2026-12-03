@@ -76,6 +76,10 @@ class AiSettingsViewModel @Inject constructor(
         ChatGptTranslationPreference.save(context, language)
     }
 
+    fun saveTranslationPreview(enabled: Boolean) = runAction(R.string.chatgpt_language_save_failed) {
+        ChatGptTranslationPreference.savePreview(context, enabled)
+    }
+
     fun dismissWelcome() = runAction(R.string.chatgpt_language_save_failed) {
         chatGptService.dismissWelcome()
     }

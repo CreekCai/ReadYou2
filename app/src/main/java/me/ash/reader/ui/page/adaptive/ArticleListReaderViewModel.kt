@@ -52,6 +52,9 @@ import me.ash.reader.domain.service.LocalRssService
 import me.ash.reader.domain.service.ReadingTextUpdate
 import me.ash.reader.domain.service.RssService
 import me.ash.reader.domain.service.SyncWorker
+import me.ash.reader.domain.service.TranslationPreviewBuffer
+import me.ash.reader.domain.service.TranslationPreviewText
+import me.ash.reader.domain.service.TranslationPreviewUpdate
 import me.ash.reader.infrastructure.android.AndroidImageDownloader
 import me.ash.reader.infrastructure.android.AndroidStringsHelper
 import me.ash.reader.infrastructure.android.TextToSpeechManager
@@ -94,6 +97,9 @@ constructor(
     private var summaryJob: Job? = null
     private var articleLoadJob: Job? = null
     private var contentJob: Job? = null
+    private var translationJob: Job? = null
+    private val _translationPreview = MutableStateFlow<ReaderTranslationPreview?>(null)
+    internal val translationPreview = _translationPreview.asStateFlow()
 
     fun summarizeArticle(onSignIn: () -> Unit) {
         val clickedAt = SystemClock.elapsedRealtime()
@@ -111,11 +117,7 @@ constructor(
         val articleId = snapshot.articleId ?: return
         if (!checkAiAccess(onSignIn)) return
 
-        val currentText = snapshot.content.let { content ->
-            if (content is ReaderState.TranslatedContent && content.inProgress) {
-                content.source.articleText()
-            } else content.articleText()
-        }
+        val currentText = snapshot.content.articleText()
         _isSummaryVisible.value = true
         if (currentText == null) {
             _summarizationState.value =
@@ -164,62 +166,63 @@ constructor(
         }
     }
 
-    fun translateArticle(onSignIn: () -> Unit, onError: (String) -> Unit) {
+    fun translateArticle(progressive: Boolean, onSignIn: () -> Unit, onError: (String) -> Unit) {
         val clickedAt = SystemClock.elapsedRealtime()
         if (articleLoadJob?.isActive == true) return
         val snapshot = _readerState.value
         val articleId = snapshot.articleId ?: return
-        val previousTranslation = snapshot.content as? ReaderState.TranslatedContent
-        if (previousTranslation?.inProgress == true) {
-            contentJob?.cancel()
-            _readerState.update { it.copy(content = previousTranslation.source) }
+        if (translationJob?.isActive == true) {
+            translationJob?.cancel()
+            _translationPreview.value = null
             return
         }
         if (!checkAiAccess(onSignIn) || snapshot.content is ReaderState.Loading) return
 
-        val originalContent = previousTranslation?.source ?: snapshot.content
-        val currentText = originalContent.articleText()
+        val currentText = snapshot.content.translationSource.articleText()
         if (currentText == null) {
             onError(strings.getString(R.string.reader_no_article_content))
             return
         }
 
         val timing = ReadingStreamTiming("translation", clickedAt)
-        _readerState.update {
-            it.copy(content = ReaderState.TranslatedContent("", originalContent, timing, inProgress = true))
-        }
-        contentJob = viewModelScope.launch {
+        _translationPreview.value = if (progressive) ReaderTranslationPreview(articleId, timing) else null
+        translationJob = viewModelScope.launch {
             try {
-                chatGptService.translate(currentText).collect { update ->
-                    currentCoroutineContext().ensureActive()
-                    if (_readerState.value.articleId != articleId) return@collect
-                    val translated = when (update) {
-                        is ReadingTextUpdate.Paragraphs -> ReaderState.TranslatedContent(
-                            plainTextReadingHtml(update.text), originalContent, timing, inProgress = true,
-                        )
-                        is ReadingTextUpdate.Complete -> {
-                            timing.complete()
-                            ReaderState.TranslatedContent(
-                                plainTextReadingHtml(update.text), originalContent, timing,
-                            )
+                if (progressive) {
+                    val buffer = TranslationPreviewBuffer()
+                    chatGptService.previewTranslation(currentText).collect { update ->
+                        currentCoroutineContext().ensureActive()
+                        val preview = _translationPreview.value
+                        if (preview == null || preview.timing !== timing || _readerState.value.articleId != articleId) {
+                            return@collect
+                        }
+                        _translationPreview.value = when (update) {
+                            is TranslationPreviewUpdate.Append -> preview.copy(text = buffer.append(update.text))
+                            is TranslationPreviewUpdate.Complete -> {
+                                val finalText = buffer.finish(update.text)
+                                timing.complete()
+                                preview.copy(text = finalText, complete = true)
+                            }
                         }
                     }
-                    _readerState.update {
-                        it.copy(content = translated)
+                } else {
+                    _readerState.showCompletedTranslation(snapshot, timing) {
+                        chatGptService.translate(currentText)
                     }
                 }
             } catch (error: CancellationException) {
-                if (currentCoroutineContext().isActive && _readerState.value.articleId == articleId) {
-                    _readerState.update { it.copy(content = snapshot.content) }
-                }
                 throw error
             } catch (error: Exception) {
                 if (currentCoroutineContext().isActive && _readerState.value.articleId == articleId) {
-                    _readerState.update { it.copy(content = snapshot.content) }
                     onError(
                         (error as? ChatGptException)?.message
                             ?: strings.getString(R.string.reader_translation_failed)
                     )
+                }
+            } finally {
+                val current = _translationPreview.value
+                if (current != null && current.timing === timing && !current.complete) {
+                    _translationPreview.value = null
                 }
             }
         }
@@ -493,12 +496,24 @@ constructor(
 
     private fun cancelReadingWork() {
         articleLoadJob?.cancel()
-        contentJob?.cancel()
+        cancelContentWork()
         summaryJob?.cancel()
     }
 
-    fun renderDescriptionContent() {
+    internal fun clearTranslationPreview() {
+        if (_translationPreview.value == null) return
+        _translationPreview.value = null
+        translationJob?.cancel()
+    }
+
+    private fun cancelContentWork() {
         contentJob?.cancel()
+        translationJob?.cancel()
+        _translationPreview.value = null
+    }
+
+    fun renderDescriptionContent() {
+        cancelContentWork()
         val article = currentArticle ?: return
         _readerState.update {
             it.copy(
@@ -515,7 +530,7 @@ constructor(
             return
         }
         val article = currentArticle ?: return
-        contentJob?.cancel()
+        cancelContentWork()
         _readerState.update {
             it.copy(
                 title = article.title,
@@ -527,7 +542,7 @@ constructor(
 
     fun renderFullContent() {
         val article = currentArticle ?: return
-        contentJob?.cancel()
+        cancelContentWork()
         _readerState.update { it.copy(content = ReaderState.Loading) }
         contentJob = viewModelScope.launch {
             val content = readerCacheHelper.readOrFetchFullContent(article).fold(
@@ -635,6 +650,13 @@ class ReadingStreamTiming internal constructor(
     }
 }
 
+internal data class ReaderTranslationPreview(
+    val articleId: String,
+    val timing: ReadingStreamTiming,
+    val text: TranslationPreviewText = TranslationPreviewText(),
+    val complete: Boolean = false,
+)
+
 private fun Article.descriptionForReading(): ReaderState.Description =
     ReaderState.Description(rewrittenContent?.let(::plainTextReadingHtml) ?: rawDescription)
 
@@ -643,6 +665,29 @@ private fun ReaderState.ContentState.articleText(): String? =
 
 internal fun plainTextReadingHtml(text: String): String =
     text.trim().lineSequence().joinToString(separator = "<br>") { Entities.escape(it) }
+
+private val ReaderState.ContentState.translationSource: ReaderState.ContentState
+    get() = (this as? ReaderState.TranslatedContent)?.source ?: this
+
+internal val ReaderState.readingViewKey
+    get() = articleId to content.translationSource::class
+
+internal suspend fun MutableStateFlow<ReaderState>.showCompletedTranslation(
+    snapshot: ReaderState,
+    timing: ReadingStreamTiming? = null,
+    translate: suspend () -> String,
+) {
+    val translatedHtml = plainTextReadingHtml(translate())
+    currentCoroutineContext().ensureActive()
+    timing?.complete()
+    update { current ->
+        if (current.articleId == snapshot.articleId && current.content === snapshot.content) {
+            current.copy(
+                content = ReaderState.TranslatedContent(translatedHtml, snapshot.content.translationSource, timing)
+            )
+        } else current
+    }
+}
 
 data class FlowUiState(val pagerData: PagerData, val nextFilterState: FilterState? = null)
 
@@ -684,8 +729,7 @@ data class ReaderState(
     data class TranslatedContent(
         val content: String,
         val source: ContentState,
-        val timing: ReadingStreamTiming,
-        val inProgress: Boolean = false,
+        val timing: ReadingStreamTiming?,
     ) : ContentState
 
     data class Description(val content: String) : ContentState

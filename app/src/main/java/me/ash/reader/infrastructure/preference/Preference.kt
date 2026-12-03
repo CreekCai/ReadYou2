@@ -99,6 +99,7 @@ fun Preferences.toSettings(): Settings {
         languages = LanguagesPreference.fromPreferences(this),
 
         chatGptTranslationLanguage = ChatGptTranslationPreference.language(this),
+        chatGptTranslationPreview = ChatGptTranslationPreference.previewEnabled(this),
 
         // TTS
         ttsConfig = TtsConfigPreference.fromPreferences(this),

@@ -92,6 +92,7 @@ data class Settings(
     val languages: LanguagesPreference = LanguagesPreference.default,
 
     val chatGptTranslationLanguage: String = ChatGptTranslationPreference.defaultLanguage,
+    val chatGptTranslationPreview: Boolean = false,
 
     // TTS
     val ttsConfig: String = TtsConfigPreference.default,

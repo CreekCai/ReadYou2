@@ -33,7 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -46,6 +49,7 @@ import me.ash.reader.infrastructure.android.TextToSpeechManager
 import me.ash.reader.infrastructure.preference.LocalPullToSwitchArticle
 import me.ash.reader.infrastructure.preference.LocalReadingAutoHideToolbar
 import me.ash.reader.infrastructure.preference.LocalReadingTextLineHeight
+import me.ash.reader.infrastructure.preference.LocalSettings
 import me.ash.reader.infrastructure.preference.LocalTtsReadAiSummaryOnly
 import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.showToast
@@ -54,6 +58,7 @@ import me.ash.reader.ui.page.adaptive.NavigationAction
 import me.ash.reader.ui.page.adaptive.ReaderState
 import me.ash.reader.ui.page.adaptive.SummarizationState
 import me.ash.reader.ui.page.adaptive.plainTextReadingHtml
+import me.ash.reader.ui.page.adaptive.readingViewKey
 import me.ash.reader.ui.page.home.reading.tts.TtsButton
 
 private const val UPWARD = 1
@@ -74,6 +79,21 @@ fun ReadingPage(
     val isPullToSwitchArticleEnabled = LocalPullToSwitchArticle.current.value
     val readingUiState = viewModel.readingUiState.collectAsStateValue()
     val readerState = viewModel.readerStateStateFlow.collectAsStateValue()
+    val progressiveTranslation = LocalSettings.current.chatGptTranslationPreview
+    val currentPreview = viewModel.translationPreview.collectAsStateValue()
+    val preview = currentPreview?.takeIf { progressiveTranslation && it.articleId == readerState.articleId }
+    val translationAvailable = preview?.text?.hasText == true
+    var translationSelected by rememberSaveable(readerState.articleId) { mutableStateOf(false) }
+    val showingTranslation = translationSelected && translationAvailable
+    val translationListState = rememberSaveable(
+        readerState.articleId, preview?.timing, saver = LazyListState.Saver,
+    ) { LazyListState() }
+    LaunchedEffect(translationAvailable) {
+        if (!translationAvailable) translationSelected = false
+    }
+    LaunchedEffect(progressiveTranslation) {
+        if (!progressiveTranslation) viewModel.clearTranslationPreview()
+    }
     val ttsReadAiSummaryOnly = LocalTtsReadAiSummaryOnly.current
 
     val summarizationState = viewModel.summarizationState.collectAsStateValue()
@@ -107,17 +127,31 @@ fun ReadingPage(
             Box(modifier = Modifier.fillMaxSize()) {
                 if (readerState.articleId != null) {
                     TopBar(
-                        isShow = isShowToolBar,
+                        isShow = isShowToolBar || showingTranslation,
                         isScrolled = showTopDivider,
                         title = readerState.title,
                         link = readerState.link,
-                        onClick = { bringToTop = true },
+                        onClick = { if (!showingTranslation) bringToTop = true },
                         navigationAction = navigationAction,
                         onNavButtonClick = onNavAction,
                         onTranslate = {
-                            viewModel.translateArticle(onNavigateToChatGpt) { context.showToast(it) }
+                            if (preview?.complete == true) {
+                                translationSelected = !showingTranslation
+                            } else {
+                                viewModel.translateArticle(progressiveTranslation, onNavigateToChatGpt) {
+                                    context.showToast(it)
+                                }
+                            }
                         },
                         readerState = readerState,
+                        readingModes = {
+                            if (preview != null) {
+                                TranslationPreviewModeButtons(
+                                    showingTranslation,
+                                    translationAvailable,
+                                ) { translationSelected = it }
+                            }
+                        },
                     )
                 }
 
@@ -128,7 +162,10 @@ fun ReadingPage(
                     // Content
                     AnimatedContent(
                         targetState = readerState,
-                        contentKey = { it.articleId to it.content::class },
+                        modifier = if (showingTranslation) {
+                            Modifier.alpha(0f).semantics { hideFromAccessibility() }
+                        } else Modifier,
+                        contentKey = { it.readingViewKey },
                         transitionSpec = {
                             val direction =
                                 when {
@@ -179,7 +216,7 @@ fun ReadingPage(
                         label = "",
                     ) {
                         it.run {
-                                val contentKey = articleId to content::class
+                                val contentKey = readingViewKey
                                 val translation = content as? ReaderState.TranslatedContent
                                 val state =
                                     rememberPullToLoadState(
@@ -267,8 +304,7 @@ fun ReadingPage(
                                             author = author,
                                             link = link,
                                             publishedDate = publishedDate,
-                                            isLoading = content is ReaderState.Loading ||
-                                                (translation?.inProgress == true && translation.content.isEmpty()),
+                                            isLoading = content is ReaderState.Loading,
                                             scrollState = scrollState,
                                             listState = listState,
                                             onImageClick = { imgUrl, altText ->
@@ -278,13 +314,13 @@ fun ReadingPage(
                                             summarizationState = summarizationState,
                                             isSummaryVisible =
                                                 articleId == readerState.articleId && isSummaryVisible,
-                                            onTranslationShown = translation?.takeIf { it.content.isNotEmpty() }?.let {
+                                            onTranslationShown = translation?.timing?.let { timing ->
                                                 {
                                                     val current = viewModel.readerStateStateFlow.value
                                                     if (current.articleId == articleId &&
-                                                        (current.content as? ReaderState.TranslatedContent)?.timing === it.timing
+                                                        (current.content as? ReaderState.TranslatedContent)?.timing === timing
                                                     ) {
-                                                        it.timing.firstParagraphShown()
+                                                        timing.firstParagraphShown()
                                                     }
                                                 }
                                             },
@@ -302,6 +338,9 @@ fun ReadingPage(
                                 }
                             }
                     }
+                }
+                if (showingTranslation && preview != null) {
+                    TranslationPreviewPane(preview, translationListState)
                 }
                 // Bottom Bar
                 if (readerState.articleId != null) {
@@ -329,8 +368,13 @@ fun ReadingPage(
                                         }
 
                                         TextToSpeechManager.State.Idle -> {
+                                            val translationText = if (showingTranslation && preview != null &&
+                                                !(ttsReadAiSummaryOnly && summarizationState is SummarizationState.Success)
+                                            ) {
+                                                plainTextReadingHtml((preview.text.fixedLines + preview.text.tail).joinToString("\n"))
+                                            } else null
                                             viewModel.textToSpeechManager.readHtml(
-                                                ttsContent ?: ""
+                                                translationText ?: ttsContent.orEmpty()
                                             )
                                         }
 
@@ -347,7 +391,10 @@ fun ReadingPage(
                                     viewModel.textToSpeechManager.stateFlow.collectAsStateValue(),
                             )
                         },
-                        onSummarize = { viewModel.summarizeArticle(onNavigateToChatGpt) },
+                        onSummarize = {
+                            if (showingTranslation) translationSelected = false
+                            viewModel.summarizeArticle(onNavigateToChatGpt)
+                        },
                     )
                 }
             }
