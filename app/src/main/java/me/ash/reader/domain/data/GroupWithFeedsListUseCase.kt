@@ -39,6 +39,14 @@ class GroupWithFeedsListUseCase @Inject constructor(
 
     private var currentJob: Job? = null
 
+    // Application-scope collectors can run before the constructor returns.
+    // Initialize every flow they access before launching them in init.
+    private val _groupWithFeedsListFlow: MutableStateFlow<List<GroupWithFeed>> =
+        MutableStateFlow<List<GroupWithFeed>>(emptyList())
+    val groupWithFeedListFlow: StateFlow<List<GroupWithFeed>> = _groupWithFeedsListFlow
+
+    private val feedsFlow: MutableStateFlow<List<GroupWithFeed>> = MutableStateFlow(emptyList())
+
     init {
         val accountFlow = accountService.currentAccountFlow.mapNotNull { it }
         applicationScope.launch {
@@ -60,12 +68,6 @@ class GroupWithFeedsListUseCase @Inject constructor(
                 }
         }
     }
-
-    private val _groupWithFeedsListFlow: MutableStateFlow<List<GroupWithFeed>> =
-        MutableStateFlow<List<GroupWithFeed>>(emptyList())
-    val groupWithFeedListFlow: StateFlow<List<GroupWithFeed>> = _groupWithFeedsListFlow
-
-    private val feedsFlow: MutableStateFlow<List<GroupWithFeed>> = MutableStateFlow(emptyList())
 
     private val defaultGroupId get() = accountService.getCurrentAccountId().getDefaultGroupId()
 
